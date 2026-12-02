@@ -43,7 +43,6 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
-import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -2830,7 +2829,7 @@ export function isDesktopPreviewVersion(version: string): boolean {
   return /-pr\./.test(version) || /-preview\.\d{8}\.\d+$/.test(version);
 }
 
-export const FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE = 9;
+export const FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE = 26;
 
 export function isDesktopForkVersion(version: string): boolean {
   return /-fork\.\d+$/.test(version);
