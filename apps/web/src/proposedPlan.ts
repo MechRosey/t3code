@@ -72,8 +72,6 @@ function sanitizePlanFileSegment(input: string): string {
   return sanitized.length > 0 ? sanitized : "plan";
 }
 
-import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/composer-prompt-history";
-
 export function buildProposedPlanMarkdownFilename(planMarkdown: string): string {
   const title = proposedPlanTitle(planMarkdown);
   return `${sanitizePlanFileSegment(title ?? "plan")}.md`;
