@@ -4,7 +4,8 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 apps/server/src/board/__fixtures__/** -text
-# GitHub's and Expo's GraphQL schemas and the operations graphqlgen writes from them.
+# GitHub's, Linear's and Expo's GraphQL schemas and the operations graphqlgen writes from them.
 packages/source-control-github/schema/** linguist-generated
+packages/issue-tracker-linear/schema/** linguist-generated
 apps/server/schema/** linguist-generated
 **/*.graphql.ts linguist-generated

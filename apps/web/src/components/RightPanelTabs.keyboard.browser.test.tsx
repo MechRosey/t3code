@@ -71,6 +71,7 @@ const panel = (overrides: Partial<ComponentProps<typeof RightPanelTabs>> = {}) =
     onActivate={noop}
     onCloseSurface={noop}
     onCloseOtherSurfaces={noop}
+    onCloseSelectedSurfaces={noop}
     onCloseSurfacesToRight={noop}
     onCloseAllSurfaces={noop}
     onCopyFilePath={noop}

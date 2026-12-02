@@ -10,7 +10,7 @@ import {
   type BoardViewModel,
 } from "@t3tools/client-runtime/state/todo-board-view";
 
-import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { Button } from "../ui/button";
@@ -131,7 +131,7 @@ function RelationRow({
 export function CopyIssueIdButton({ issue }: { readonly issue: TodoIssue }) {
   const shortId = shortBoardId(issue.id);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
-    target: "issue id",
+    target: namedClipboardTarget("issue id"),
     onError: (error) => {
       toastManager.add({
         type: "error",
