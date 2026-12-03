@@ -2830,6 +2830,7 @@ export function isDesktopPreviewVersion(version: string): boolean {
 }
 
 export const FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE = 26;
+export const FORK_WINDOWS_PAYLOAD_GROWTH_HEADROOM = 100;
 
 export function isDesktopForkVersion(version: string): boolean {
   return /-fork\.\d+$/.test(version);
@@ -4279,7 +4280,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         platform: options.platform,
         runtimeArchivePath: options.wslRuntime,
       }),
-      fileLimit: WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE,
+      fileLimit:
+        WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT +
+        FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE +
+        FORK_WINDOWS_PAYLOAD_GROWTH_HEADROOM,
       verbose: options.verbose,
     });
   }
