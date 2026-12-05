@@ -3,6 +3,7 @@ import {
   isQuickFilterActive,
   type BoardEpicQuickFilter,
 } from "@t3tools/client-runtime/state/todo-board-view";
+import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -25,6 +26,7 @@ export function BoardFilterStrip(props: {
   readonly onToggleEpic: (epic: string) => void;
   readonly onClear: () => void;
 }) {
+  const gt = useGT();
   const { filter } = props;
   const hasChips = props.epics.length > 0 || props.commonTags.length > 0;
   return (
@@ -32,8 +34,8 @@ export function BoardFilterStrip(props: {
       <View className="flex-row items-center gap-2">
         <AppTextInput
           className="min-h-0 flex-1 px-3 py-2"
-          placeholder="Filter by tag or short id"
-          accessibilityLabel="Filter issues by text"
+          placeholder={gt`Filter by tag or short id`}
+          accessibilityLabel={gt`Filter issues by text`}
           value={filter.query}
           onChangeText={props.onQueryChange}
           autoCapitalize="none"
@@ -43,11 +45,13 @@ export function BoardFilterStrip(props: {
         {isBoardFilterActive(filter) ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Clear all board filters"
+            accessibilityLabel={gt`Clear all board filters`}
             onPress={props.onClear}
             className="rounded-full border border-border px-3 py-2 active:opacity-70"
           >
-            <Text className="text-sm text-foreground-muted">Clear</Text>
+            <Text className="text-sm text-foreground-muted">
+              <T context="button that clears the board filters">Clear</T>
+            </Text>
           </Pressable>
         ) : null}
       </View>

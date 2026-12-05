@@ -10,6 +10,7 @@ import {
   type BoardViewModel,
 } from "@t3tools/client-runtime/state/todo-board-view";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,9 +40,11 @@ type BoardRouteScreenProps = StaticScreenProps<{
 
 export function BoardRouteScreen(props: BoardRouteScreenProps) {
   const navigation = useNavigation();
+  const gt = useGT();
+  const m = useMessages();
   const { environmentId: routeEnvironmentId, cwd, projectName } = props.route.params;
   const environmentId = EnvironmentId.make(routeEnvironmentId);
-  const title = projectName !== undefined && projectName.length > 0 ? projectName : "Board";
+  const title = projectName !== undefined && projectName.length > 0 ? projectName : gt`Board`;
   const boardAtom = useMemo(
     () => todoBoard.subscribe({ environmentId, input: { cwd } }),
     [environmentId, cwd],
@@ -96,26 +99,27 @@ export function BoardRouteScreen(props: BoardRouteScreenProps) {
   const handleDeselect = useCallback(() => setSelectedIssueId(null), []);
 
   const headerSubtitle = snapshot?.root ?? null;
+  const todoFolder = ".todo";
 
   let body: ReactNode;
   if (failure !== null && snapshot === null) {
     body =
       classifyTodoBoardFailure(failure) === "bootstrap" ? (
         <View className="flex-1 items-center justify-center px-6">
-          <EmptyState title="No .todo board resolves here." detail={cwd} />
+          <EmptyState title={gt`No ${{ todoFolder }} board resolves here.`} detail={cwd} />
         </View>
       ) : (
         <View className="flex-1 items-center justify-center px-6">
           <EmptyState
-            title="Board unavailable"
-            detail={boardFailureMessage(failure)}
-            actionLabel="Retry"
+            title={gt`Board unavailable`}
+            detail={boardFailureMessage(failure, m)}
+            actionLabel={gt({ context: "button that reloads the board" })`Retry`}
             onAction={refreshBoard}
           />
         </View>
       );
   } else if (viewModel === null) {
-    body = <LoadingScreen message="Loading board..." messagePlacement="above-spinner" />;
+    body = <LoadingScreen message={gt`Loading board...`} messagePlacement="above-spinner" />;
   } else {
     const totalCards = viewModel.columns.reduce((count, column) => count + column.cards.length, 0);
     const filterHidesEverything = totalCards === 0 && isBoardFilterActive(filter);
@@ -133,9 +137,9 @@ export function BoardRouteScreen(props: BoardRouteScreenProps) {
         {filterHidesEverything ? (
           <View className="flex-1 items-center justify-center px-6">
             <EmptyState
-              title="No matching issues"
-              detail="No issues match the current filters."
-              actionLabel="Clear filters"
+              title={gt`No matching issues`}
+              detail={gt`No issues match the current filters.`}
+              actionLabel={gt`Clear filters`}
               onAction={handleFilterClear}
             />
           </View>
@@ -233,7 +237,9 @@ function BoardCard(props: {
   readonly selected: boolean;
   readonly onPress: () => void;
 }) {
+  const gt = useGT();
   const { card } = props;
+  const blockers = card.blockedBy.map((blocker) => blocker.title).join(", ");
   const tint =
     card.tinted && card.hue !== null
       ? { backgroundColor: `hsla(${card.hue}, 65%, 50%, 0.14)` }
@@ -272,7 +278,7 @@ function BoardCard(props: {
       </View>
       {card.blockedBy.length > 0 ? (
         <Text className="mt-1 text-xs text-foreground-tertiary" numberOfLines={1}>
-          blocked by {card.blockedBy.map((blocker) => blocker.title).join(", ")}
+          {gt`blocked by ${{ blockers }}`}
         </Text>
       ) : null}
     </Pressable>
@@ -284,7 +290,9 @@ function BoardDetail(props: {
   readonly onClose: () => void;
   readonly bottomInset: number;
 }) {
+  const gt = useGT();
   const { card } = props;
+  const tags = card.issue.tags.join(", ");
   const styles = useMarkdownPreviewStyles();
   const onLinkPress = useCallback((href: string) => {
     void tryOpenExternalUrl(href, "markdown-link");
@@ -301,25 +309,29 @@ function BoardDetail(props: {
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close issue details"
+            accessibilityLabel={gt`Close issue details`}
             hitSlop={8}
             onPress={props.onClose}
           >
-            <Text className="text-sm text-foreground-muted">Close</Text>
+            <Text className="text-sm text-foreground-muted">
+              <T context="button that closes the issue details">Close</T>
+            </Text>
           </Pressable>
         </View>
         <Text className="text-sm text-foreground-muted">
           {card.glyph} {card.statusLabel}
         </Text>
         {card.issue.tags.length > 0 ? (
-          <Text className="text-sm text-foreground-muted">Tags: {card.issue.tags.join(", ")}</Text>
+          <Text className="text-sm text-foreground-muted">{gt`Tags: ${{ tags }}`}</Text>
         ) : null}
         {card.parent !== null ? (
-          <Text className="text-sm text-foreground-muted">Part of: {card.parent.title}</Text>
+          <Text className="text-sm text-foreground-muted">
+            {gt`Part of: ${{ parent: card.parent.title }}`}
+          </Text>
         ) : null}
         {card.blockedBy.map((blocker) => (
           <Text key={blocker.id} className="text-sm text-foreground-muted">
-            Blocked by: {blocker.title}
+            {gt`Blocked by: ${{ blocker: blocker.title }}`}
           </Text>
         ))}
         {card.issue.body.length > 0 ? (
