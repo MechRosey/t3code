@@ -1,4 +1,7 @@
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 export const BOARD_DISPATCH_FAILURE_CODE = {
   inFlight: "in_flight",
@@ -54,12 +57,13 @@ export interface BoardDispatchToast {
 export const BOARD_DISPATCH_STARTED: BoardDispatchResult = { status: "started" };
 
 const BOARD_DISPATCH_FAILURE_MESSAGE: Record<BoardDispatchFailureCode, string> = {
-  [BOARD_DISPATCH_FAILURE_CODE.inFlight]:
+  [BOARD_DISPATCH_FAILURE_CODE.inFlight]: msg(
     "Wait for the current dispatch to settle before running it again.",
-  [BOARD_DISPATCH_FAILURE_CODE.noProject]: "No project matches the board's folder.",
-  [BOARD_DISPATCH_FAILURE_CODE.noProvider]: "No provider is available to run the session.",
-  [BOARD_DISPATCH_FAILURE_CODE.startFailed]: "The session did not start.",
-  [BOARD_DISPATCH_FAILURE_CODE.emptyPrompt]: "Describe the task before dispatching.",
+  ),
+  [BOARD_DISPATCH_FAILURE_CODE.noProject]: msg("No project matches the board's folder."),
+  [BOARD_DISPATCH_FAILURE_CODE.noProvider]: msg("No provider is available to run the session."),
+  [BOARD_DISPATCH_FAILURE_CODE.startFailed]: msg("The session did not start."),
+  [BOARD_DISPATCH_FAILURE_CODE.emptyPrompt]: msg("Describe the task before dispatching."),
 };
 
 function hasText(value: string | null | undefined): value is string {
@@ -70,11 +74,12 @@ export function createBoardDispatchFailure(
   code: BoardDispatchFailureCode,
   detail?: string | null,
   deliveryUnknown = false,
+  resolve: MessageResolver = m,
 ): BoardDispatchFailure {
   const message =
     code === BOARD_DISPATCH_FAILURE_CODE.startFailed && hasText(detail)
       ? detail
-      : BOARD_DISPATCH_FAILURE_MESSAGE[code];
+      : resolve(BOARD_DISPATCH_FAILURE_MESSAGE[code]);
   return { status: "failed", code, message, deliveryUnknown };
 }
 
@@ -248,11 +253,20 @@ export function boardDispatchFailureLogFields(input: {
 export function boardDispatchFailureToast(
   subject: string,
   failure: BoardDispatchFailure,
+  resolve: MessageResolver = m,
 ): BoardDispatchToast {
   if (failure.code === BOARD_DISPATCH_FAILURE_CODE.inFlight) {
-    return { type: "info", title: `${subject} is already running`, description: failure.message };
+    return {
+      type: "info",
+      title: resolve(msg`${{ subject }} is already running`),
+      description: failure.message,
+    };
   }
-  return { type: "error", title: `Could not dispatch ${subject}`, description: failure.message };
+  return {
+    type: "error",
+    title: resolve(msg`Could not dispatch ${{ subject }}`),
+    description: failure.message,
+  };
 }
 
 export function shouldCloseAddTaskDialog(result: BoardDispatchResult): boolean {

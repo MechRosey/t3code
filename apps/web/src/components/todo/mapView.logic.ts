@@ -1,4 +1,5 @@
 import type { TodoIssue } from "@t3tools/contracts";
+import { msg, type Msg } from "gt-react";
 
 import {
   BOARD_STATUS_ORDER,
@@ -9,6 +10,8 @@ import {
   isClosedStatus,
   type BoardQuestionBadge,
 } from "@t3tools/client-runtime/state/todo-board-view";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 export type FocusZone = "parent" | "siblings" | "children" | "blockedBy" | "blocking";
 
@@ -177,10 +180,19 @@ const zoneSlotsFor = (tier: RelationTier): Record<FocusZone, number> => ({
 });
 
 const COLUMN_LABELS: Partial<
-  Record<FocusZone, { readonly text: string; readonly x: (geometry: FocusGeometry) => number }>
+  Record<
+    FocusZone,
+    { readonly text: string | Msg; readonly x: (geometry: FocusGeometry) => number }
+  >
 > = {
-  blockedBy: { text: "Blocked by", x: (geometry) => geometry.leftColumnX + geometry.nodeWidth / 2 },
-  blocking: { text: "Blocking", x: (geometry) => geometry.rightColumnX + geometry.nodeWidth / 2 },
+  blockedBy: {
+    text: msg("Blocked by"),
+    x: (geometry) => geometry.leftColumnX + geometry.nodeWidth / 2,
+  },
+  blocking: {
+    text: msg({ context: "ticket relation, the tickets this one blocks" })`Blocking`,
+    x: (geometry) => geometry.rightColumnX + geometry.nodeWidth / 2,
+  },
 };
 
 const STATUS_RANK: ReadonlyMap<string, number> = new Map(
@@ -439,11 +451,12 @@ function labelsFor(
   zone: FocusZone,
   rects: ReadonlyArray<FocusRect>,
   geometry: FocusGeometry,
+  resolve: MessageResolver,
 ): Array<FocusLabelViewModel> {
   const label = COLUMN_LABELS[zone];
   const first = rects[0];
   if (label === undefined || first === undefined) return [];
-  return [{ zone, text: label.text, x: label.x(geometry), y: first.y - LABEL_GAP }];
+  return [{ zone, text: resolve(label.text), x: label.x(geometry), y: first.y - LABEL_GAP }];
 }
 
 function toFocusNode(
@@ -473,10 +486,19 @@ function overflowsFor(
   zone: FocusZone,
   hidden: number,
   rects: ReadonlyArray<FocusRect>,
+  resolve: MessageResolver,
 ): Array<FocusOverflowViewModel> {
   const last = rects.at(-1);
   if (hidden === 0 || last === undefined) return [];
-  return [{ zone, hidden, text: `+${hidden} more`, x: midX(last), y: overflowLabelY(zone, last) }];
+  return [
+    {
+      zone,
+      hidden,
+      text: resolve(msg`+${{ hidden }} more`),
+      x: midX(last),
+      y: overflowLabelY(zone, last),
+    },
+  ];
 }
 
 function placeZone(
@@ -484,15 +506,16 @@ function placeZone(
   capped: CappedZone,
   openParentIds: ReadonlySet<string>,
   geometry: FocusGeometry,
+  resolve: MessageResolver,
 ): PlacedZone {
   const rects = PLACERS[zone](geometry, capped.shown.length);
   return {
     nodes: capped.shown.map((issue, position) =>
       toFocusNode(issue, openParentIds, zone, rects[position]!),
     ),
-    overflows: overflowsFor(zone, capped.hidden, rects),
+    overflows: overflowsFor(zone, capped.hidden, rects, resolve),
     connectors: connectorsFor(zone, rects, geometry),
-    labels: labelsFor(zone, rects, geometry),
+    labels: labelsFor(zone, rects, geometry, resolve),
   };
 }
 
@@ -528,6 +551,7 @@ export function buildFocusGraph(
   issues: ReadonlyArray<TodoIssue>,
   centreId: string,
   availableWidth = BASE_AVAILABLE_WIDTH,
+  resolve: MessageResolver = m,
 ): FocusGraph {
   const centre = issues.find((issue) => issue.id === centreId);
   if (centre === undefined) return EMPTY_FOCUS_GRAPH;
@@ -536,7 +560,7 @@ export function buildFocusGraph(
   const openParentIds = openParentIdsOf(issues);
   const neighbours = partitionNeighbours(issues, centre, new Set(issues.map((issue) => issue.id)));
   const placed = ZONE_RENDER_ORDER.map((zone) =>
-    placeZone(zone, capZone(neighbours[zone], zoneSlots[zone]), openParentIds, geometry),
+    placeZone(zone, capZone(neighbours[zone], zoneSlots[zone]), openParentIds, geometry, resolve),
   );
   const overflows = placed.flatMap((zone) => zone.overflows);
   return {

@@ -1,7 +1,9 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react";
 import { useRef, useState } from "react";
 
+import { m } from "../../i18n/messages";
 import { todoBoardSequence } from "../../state/todoBoard";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
@@ -57,11 +59,11 @@ export function useBoardSequence(
     const failure = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: "Could not update the sequence",
+      title: m(msg("Could not update the sequence")),
       description:
         failure instanceof Error && failure.message.length > 0
           ? failure.message
-          : "The board rejected the new order.",
+          : m(msg("The board rejected the new order.")),
     });
   };
   return {

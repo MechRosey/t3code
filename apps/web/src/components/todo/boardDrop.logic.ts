@@ -95,13 +95,15 @@ export function composeBoardNewTaskTitle(ideaText: string): string {
   return idea.slice(0, BOARD_NEW_TASK_TITLE_LIMIT);
 }
 
+const rollupNoteText = (status: string) => `Dropped to ${status} from the board`;
+
 export function boardStatusRollup(
   issue: { readonly id: string; readonly parentId: string | null },
   status: string,
 ): { readonly status: string; readonly text: string } | null {
   if (issue.parentId === null) return null;
   if (!BOARD_ROLLUP_STATUSES.has(status)) return null;
-  return { status, text: `Dropped to ${status} from the board` };
+  return { status, text: rollupNoteText(status) };
 }
 
 export type BoardDispatchProgress = "starting" | "running" | "settled";

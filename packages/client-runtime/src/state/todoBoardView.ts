@@ -1,5 +1,6 @@
 import type { TodoArchiveGroup, TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts";
 import { EPIC_MARKER_TAG, epicRootIssues } from "@t3tools/shared/todoEpics";
+import { msg } from "gt-i18n";
 
 export const BOARD_STATUS_ORDER = [
   "backlog",
@@ -96,10 +97,10 @@ export function boardStatusColourClass(status: string): string {
 }
 
 export const BOARD_SORT_OPTIONS = [
-  { value: "updated-desc", label: "Recently updated" },
-  { value: "created-desc", label: "Newest first" },
-  { value: "created-asc", label: "Oldest first" },
-  { value: "id-asc", label: "Ticket id" },
+  { value: "updated-desc", label: msg("Recently updated") },
+  { value: "created-desc", label: msg("Newest first") },
+  { value: "created-asc", label: msg("Oldest first") },
+  { value: "id-asc", label: msg("Ticket id") },
 ] as const;
 export type BoardSortOrder = (typeof BOARD_SORT_OPTIONS)[number]["value"];
 
