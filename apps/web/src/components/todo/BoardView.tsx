@@ -7,6 +7,7 @@ import {
   type MessageId,
   type ServerProvider,
   type ThreadId,
+  type TodoBoardOpenChildrenMode,
   type TodoIssue,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -75,6 +76,7 @@ import {
 } from "./boardColumnWindow.logic";
 import { shortBoardId } from "./boardCopy.logic";
 import { BoardIssuePane } from "./BoardIssuePane";
+import { BoardOpenChildrenDialog } from "./BoardOpenChildrenDialog";
 import { BoardSplitLayout, type BoardSplitDetail } from "./BoardSplitLayout";
 import {
   boardDispatchProgress,
@@ -112,6 +114,11 @@ import {
   type BoardDispatchResult,
   type BoardProjectOption,
 } from "./boardDispatch.logic";
+import {
+  buildOpenChildrenPrompt,
+  openChildrenMutationInput,
+  type OpenChildrenPrompt,
+} from "./boardOpenChildren.logic";
 import { normalizeTagInput } from "./tagForm.logic";
 import {
   BOARD_DISPATCH_ACTOR,
@@ -579,6 +586,10 @@ export function BoardView({
     readonly issue: TodoIssue;
     readonly mode: BoardDropActionMode;
   } | null>(null);
+  const [openChildrenDialog, setOpenChildrenDialog] = useState<{
+    readonly issue: TodoIssue;
+    readonly prompt: OpenChildrenPrompt;
+  } | null>(null);
   const [dispatchThreads, setDispatchThreads] = useState<Record<string, ThreadId>>({});
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const columnRevealKey = boardColumnRevealKey({ ...uiState, root: resolvedRoot });
@@ -731,36 +742,48 @@ export function BoardView({
     void mutateTag(issue, tag, true);
   };
 
-  const applyStatus = async (issue: TodoIssue, status: string, force?: true) => {
+  const applyStatus = async (
+    issue: TodoIssue,
+    status: string,
+    options: {
+      readonly force?: true | undefined;
+      readonly openChildren?: TodoBoardOpenChildrenMode | undefined;
+    } = {},
+  ) => {
     const result = await mutate({
       environmentId,
-      input: { action: "status", cwd, id: issue.id, status, force },
+      input: {
+        action: "status",
+        cwd,
+        id: issue.id,
+        status,
+        force: options.force,
+        openChildren: options.openChildren,
+      },
     });
     if (result._tag !== "Failure") {
       await rollupAfterStatus(issue, status);
       return;
     }
     const failure = squashAtomCommandFailure(result);
-    const offerForce = force === undefined && isOpenChildrenRefusal(failure);
-    const toastId = toastManager.add({
+    const refusedForOpenChildren =
+      options.force === undefined &&
+      options.openChildren === undefined &&
+      isOpenChildrenRefusal(failure);
+    const prompt = refusedForOpenChildren
+      ? buildOpenChildrenPrompt(snapshotQuery.data?.issues ?? [], issue, status)
+      : null;
+    if (prompt !== null) {
+      setOpenChildrenDialog({ issue, prompt });
+      return;
+    }
+    toastManager.add({
       type: "error",
       title: gt`Could not move ${{ shortId: shortBoardId(issue.id) }} to ${{ status }}`,
       description:
         failure instanceof Error && failure.message.length > 0
           ? composeBoardRefusalDescription(failure.message)
           : gt`The board rejected the change.`,
-      ...(offerForce
-        ? {
-            timeout: 0,
-            actionProps: {
-              children: gt`Cancel anyway`,
-              onClick: () => {
-                toastManager.close(toastId);
-                void applyStatus(issue, status, true);
-              },
-            },
-          }
-        : {}),
     });
   };
 
@@ -981,7 +1004,7 @@ export function BoardView({
     const action = resolveBoardDropAction(issue.status, target, speed);
     if (action.kind === "noop") return;
     if (action.kind === "status") {
-      void applyStatus(issue, action.status, action.force);
+      void applyStatus(issue, action.status, { force: action.force });
       return;
     }
     if (speed === "now") {
@@ -1309,6 +1332,18 @@ export function BoardView({
           projectOptions={projectOptions}
           onConfirm={submitNewTask}
           onClose={() => setAddTaskOpen(false)}
+        />
+      ) : null}
+      {openChildrenDialog !== null ? (
+        <BoardOpenChildrenDialog
+          prompt={openChildrenDialog.prompt}
+          onChoose={(choice) => {
+            const target = openChildrenDialog;
+            const input = openChildrenMutationInput(target.prompt, choice);
+            setOpenChildrenDialog(null);
+            void applyStatus(target.issue, input.status, { openChildren: input.openChildren });
+          }}
+          onClose={() => setOpenChildrenDialog(null)}
         />
       ) : null}
       {confirmDispatch !== null ? (
