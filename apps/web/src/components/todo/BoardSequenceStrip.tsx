@@ -6,6 +6,7 @@ import {
   type DragMoveEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
+import { T, useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import { memo, useState } from "react";
 
@@ -114,6 +115,7 @@ function SequenceChipItem({
   readonly onOpen: (issueId: string) => void;
   readonly onRemove: (issueId: string) => void;
 }) {
+  const gt = useGT();
   const dragId = sequenceChipDragId(chip.id);
   const { setNodeRef: setDropNodeRef } = useDroppable({ id: dragId, disabled: readOnly });
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } =
@@ -150,7 +152,7 @@ function SequenceChipItem({
             size="icon-tiny"
             variant="ghost-muted"
             className="mt-0.5"
-            aria-label={`Remove ${chip.shortId} from the sequence`}
+            aria-label={gt`Remove ${{ shortId: chip.shortId }} from the sequence`}
             onClick={() => onRemove(chip.id)}
           >
             <XIcon />
@@ -173,6 +175,7 @@ const SequenceSlotItem = memo(function SequenceSlotItem({
   readonly onOpen: (issueId: string) => void;
   readonly onRemove: (issueId: string) => void;
 }) {
+  const gt = useGT();
   const hover = useSlotDropHover(slot.chips);
   const grouped = slot.chips.length > 1;
   const chipHint = (chip: SequenceChip): ChipDropZone | null => {
@@ -193,7 +196,7 @@ const SequenceSlotItem = memo(function SequenceSlotItem({
   const groupInsertSide = hover === null || hover.zone === "join" ? null : hover.zone;
   return (
     <li className="relative flex shrink-0 rounded-lg border border-dashed border-muted-foreground/40 p-0.5">
-      <ul aria-label="Parallel group" className="flex items-stretch gap-1">
+      <ul aria-label={gt`Parallel group`} className="flex items-stretch gap-1">
         {chips}
       </ul>
       {groupInsertSide === null ? null : <InsertMarker side={groupInsertSide} />}
@@ -218,18 +221,22 @@ export const BoardSequenceStrip = memo(function BoardSequenceStrip({
   readonly onOpen: (issueId: string) => void;
   readonly onRemove: (issueId: string) => void;
 }) {
+  const gt = useGT();
   const { setNodeRef } = useDroppable({ id: SEQUENCE_STRIP_DROP_ID, disabled: readOnly });
   const cardOver = useCardOverSequence();
   return (
     <section
       ref={setNodeRef}
-      aria-label="Planned sequence"
+      aria-label={gt`Planned sequence`}
       className={cn(
         "flex shrink-0 items-center gap-2 overflow-x-auto border-t border-border/50 px-3 py-1.5",
         cardOver && "outline-2 outline-dashed outline-primary -outline-offset-4",
       )}
     >
-      <ul aria-label="Next" className="flex shrink-0 items-center gap-1.5">
+      <ul
+        aria-label={gt({ context: "the tickets planned to run next" })`Next`}
+        className="flex shrink-0 items-center gap-1.5"
+      >
         {strip.next.map((slot) => (
           <SequenceSlotItem
             key={slot.chips[0]?.id}
@@ -242,7 +249,7 @@ export const BoardSequenceStrip = memo(function BoardSequenceStrip({
       </ul>
       {strip.next.length === 0 && !readOnly ? (
         <p className="shrink-0 text-3xs text-muted-foreground/70">
-          Drag a card here to plan what comes next
+          <T>Drag a card here to plan what comes next</T>
         </p>
       ) : null}
     </section>

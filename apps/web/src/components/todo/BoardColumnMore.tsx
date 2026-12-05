@@ -1,3 +1,5 @@
+import { T, useGT, Var } from "gt-react";
+
 import { Button } from "../ui/button";
 import { BOARD_COLUMN_REVEAL_STEP } from "./boardColumnWindow.logic";
 
@@ -18,6 +20,7 @@ export function BoardColumnMore({
   hiddenCount,
   onReveal,
 }: BoardColumnMoreProps) {
+  const gt = useGT();
   const revealWhenVisible = (button: HTMLButtonElement | null) => {
     if (button === null || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
@@ -35,10 +38,12 @@ export function BoardColumnMore({
       ref={revealWhenVisible}
       size="compact"
       variant="ghost-muted"
-      aria-label={`Show ${nextCount} more ${label} cards`}
+      aria-label={gt`Show ${{ nextCount }} more ${{ label }} cards`}
       onClick={() => onReveal(status, mountedCount)}
     >
-      {`Show ${nextCount} more`}
+      <T>
+        Show <Var>{nextCount}</Var> more
+      </T>
     </Button>
   );
 }

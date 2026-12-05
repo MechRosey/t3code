@@ -1,4 +1,5 @@
 import { DragOverlay, useDndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import { select, useGT } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import type { TodoIssue } from "@t3tools/contracts";
@@ -36,6 +37,8 @@ const BOARD_DRAG_SENSOR_OPTIONS = {
 
 const ignoreCardOpen = () => {};
 
+type RelationKind = "blockedBy" | "blocks" | "parent" | "child";
+
 function TooltipSpan({
   tooltip,
   className,
@@ -55,20 +58,33 @@ function TooltipSpan({
 
 function RelationId({
   relation,
-  tooltipPrefix,
+  kind,
   glyph,
 }: {
   readonly relation: BoardCardRelation;
-  readonly tooltipPrefix: string;
+  readonly kind: RelationKind;
   readonly glyph?: "before" | "after";
 }) {
+  const gt = useGT();
+  const id = shortBoardId(relation.id);
+  const { title } = relation;
   return (
     <TooltipSpan
       className={cn(
         "max-w-full truncate text-3xs leading-4 text-muted-foreground/70",
         relation.closed && "line-through",
       )}
-      tooltip={`${tooltipPrefix} ${shortBoardId(relation.id)}${relation.closed ? " (closed)" : ""} ${relation.title}`}
+      tooltip={
+        relation.closed
+          ? gt`${select(
+              { kind },
+              { blockedBy: "Blocked by", blocks: "Blocks", parent: "Parent", child: "Child" },
+            )} ${{ id }} (closed) ${{ title }}`
+          : gt`${select(
+              { kind },
+              { blockedBy: "Blocked by", blocks: "Blocks", parent: "Parent", child: "Child" },
+            )} ${{ id }} ${{ title }}`
+      }
     >
       {glyph === "before" ? `${BOARD_CARD_RELATION_GLYPH} ` : null}
       {shortBoardId(relation.id)}
@@ -86,11 +102,11 @@ function RelationOverflow({ hidden }: { readonly hidden: number }) {
 function RelationColumn({
   relations,
   side,
-  tooltipPrefix,
+  kind,
 }: {
   readonly relations: ReadonlyArray<BoardCardRelation>;
   readonly side: "left" | "right";
-  readonly tooltipPrefix: string;
+  readonly kind: RelationKind;
 }) {
   const { shown, hidden } = capToSlots(relations, BOARD_CARD_RELATION_SLOTS);
   return (
@@ -101,7 +117,7 @@ function RelationColumn({
         <RelationId
           key={relation.id}
           relation={relation}
-          tooltipPrefix={tooltipPrefix}
+          kind={kind}
           glyph={side === "left" ? "after" : "before"}
         />
       ))}
@@ -112,16 +128,16 @@ function RelationColumn({
 
 function RelationRow({
   relations,
-  tooltipPrefix,
+  kind,
 }: {
   readonly relations: ReadonlyArray<BoardCardRelation>;
-  readonly tooltipPrefix: string;
+  readonly kind: RelationKind;
 }) {
   const { shown, hidden } = capToSlots(relations, BOARD_CARD_RELATION_SLOTS);
   return (
     <div className="flex min-w-0 flex-wrap justify-center gap-x-1">
       {shown.map((relation) => (
-        <RelationId key={relation.id} relation={relation} tooltipPrefix={tooltipPrefix} />
+        <RelationId key={relation.id} relation={relation} kind={kind} />
       ))}
       <RelationOverflow hidden={hidden} />
     </div>
@@ -129,13 +145,14 @@ function RelationRow({
 }
 
 export function CopyIssueIdButton({ issue }: { readonly issue: TodoIssue }) {
+  const gt = useGT();
   const shortId = shortBoardId(issue.id);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget("issue id"),
     onError: (error) => {
       toastManager.add({
         type: "error",
-        title: `Could not copy ${shortId}`,
+        title: gt`Could not copy ${{ shortId }}`,
         description: error.message,
       });
     },
@@ -148,7 +165,7 @@ export function CopyIssueIdButton({ issue }: { readonly issue: TodoIssue }) {
             type="button"
             size="icon-sm"
             variant="ghost-muted"
-            aria-label={isCopied ? `Copied ${shortId}` : `Copy issue id ${shortId}`}
+            aria-label={isCopied ? gt`Copied ${{ shortId }}` : gt`Copy issue id ${{ shortId }}`}
             data-copied={isCopied ? "true" : undefined}
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -158,7 +175,9 @@ export function CopyIssueIdButton({ issue }: { readonly issue: TodoIssue }) {
       >
         {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
       </TooltipTrigger>
-      <TooltipPopup>{isCopied ? `Copied ${shortId}` : `Copy the issue id ${shortId}`}</TooltipPopup>
+      <TooltipPopup>
+        {isCopied ? gt`Copied ${{ shortId }}` : gt`Copy the issue id ${{ shortId }}`}
+      </TooltipPopup>
     </Tooltip>
   );
 }
@@ -174,6 +193,7 @@ export const BoardCard = memo(function BoardCard({
   readonly progress: BoardDispatchProgress | null;
   readonly selected?: boolean;
 }) {
+  const gt = useGT();
   return (
     <button
       type="button"
@@ -191,24 +211,22 @@ export const BoardCard = memo(function BoardCard({
         {card.issue.title}
       </span>
       <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-start gap-x-1.5">
-        <RelationColumn relations={card.blockedBy} side="left" tooltipPrefix="Blocked by" />
+        <RelationColumn relations={card.blockedBy} side="left" kind="blockedBy" />
         <div className="flex min-w-0 flex-col items-center">
-          {card.parent !== null ? (
-            <RelationId relation={card.parent} tooltipPrefix="Parent" />
-          ) : null}
+          {card.parent !== null ? <RelationId relation={card.parent} kind="parent" /> : null}
           <span className="font-mono text-xs leading-4 font-bold text-foreground/70">
             {shortBoardId(card.issue.id)}
           </span>
         </div>
-        <RelationColumn relations={card.blocks} side="right" tooltipPrefix="Blocks" />
+        <RelationColumn relations={card.blocks} side="right" kind="blocks" />
         <div className="col-span-3">
-          <RelationRow relations={card.children} tooltipPrefix="Child" />
+          <RelationRow relations={card.children} kind="child" />
         </div>
       </div>
       {progress !== null ? (
         <div className="mt-1 flex items-center gap-1 text-3xs leading-4 text-primary">
           <Spinner className="size-3" />
-          {progress === "starting" ? "dispatching" : "agent running"}
+          {progress === "starting" ? gt`dispatching` : gt`agent running`}
         </div>
       ) : null}
       <div className="mt-1.5 flex items-center gap-1">
@@ -241,7 +259,7 @@ export const BoardCard = memo(function BoardCard({
           ))}
           {card.badge !== null ? (
             <TooltipSpan
-              tooltip={card.badge === "human" ? "Open question for a human" : "Open question"}
+              tooltip={card.badge === "human" ? gt`Open question for a human` : gt`Open question`}
               className={cn(
                 "rounded-full px-1 text-3xs leading-4 font-bold",
                 card.badge === "human"

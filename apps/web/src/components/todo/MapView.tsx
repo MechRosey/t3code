@@ -1,3 +1,4 @@
+import { msg, select, useGT, useMessages, type Msg } from "gt-react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { shortBoardId } from "./boardCopy.logic";
@@ -58,21 +59,24 @@ interface MapViewProps {
   readonly onFocusIssue: (issueId: string) => void;
 }
 
-const ZONE_NODE_PREFIX: Record<FocusZone, string> = {
-  parent: "Parent",
-  siblings: "Sibling",
-  children: "Child",
-  blockedBy: "Blocked by",
-  blocking: "Blocking",
-};
-
-const ZONE_NOUNS: Record<FocusZone, string> = {
-  parent: "parent",
-  siblings: "siblings",
-  children: "children",
-  blockedBy: "blockers",
-  blocking: "blocked tickets",
-};
+function zoneNodeAriaLabel(
+  gt: ReturnType<typeof useGT>,
+  zone: FocusZone,
+  { title, statusLabel }: FocusNodeViewModel,
+): string {
+  switch (zone) {
+    case "parent":
+      return gt`Parent: ${{ title }} - ${{ statusLabel }}`;
+    case "siblings":
+      return gt`Sibling: ${{ title }} - ${{ statusLabel }}`;
+    case "children":
+      return gt`Child: ${{ title }} - ${{ statusLabel }}`;
+    case "blockedBy":
+      return gt`Blocked by: ${{ title }} - ${{ statusLabel }}`;
+    case "blocking":
+      return gt`Blocking: ${{ title }} - ${{ statusLabel }}`;
+  }
+}
 
 function connectorPath(connector: FocusConnectorViewModel): string {
   return `M ${connector.x1} ${connector.y1} L ${connector.x2} ${connector.y2}`;
@@ -228,6 +232,7 @@ function MapNode({
   readonly titleChars: number;
   readonly onFocusIssue: (issueId: string) => void;
 }) {
+  const gt = useGT();
   const transform = `translate(${node.x}, ${node.y})`;
   const { zone } = node;
   if (zone === null) {
@@ -236,7 +241,7 @@ function MapNode({
         transform={transform}
         role="img"
         aria-current="true"
-        aria-label={`${node.title} - ${node.statusLabel} - this ticket`}
+        aria-label={gt`${{ title: node.title }} - ${{ statusLabel: node.statusLabel }} - this ticket`}
       >
         <MapNodeFace node={node} titleChars={titleChars} />
       </g>
@@ -252,7 +257,7 @@ function MapNode({
       transform={transform}
       role="button"
       tabIndex={0}
-      aria-label={`${ZONE_NODE_PREFIX[zone]}: ${node.title} - ${node.statusLabel}`}
+      aria-label={zoneNodeAriaLabel(gt, zone, node)}
       className="cursor-pointer outline-none hover:opacity-80 focus-visible:outline-1 focus-visible:outline-primary"
       onClick={() => onFocusIssue(node.id)}
       onKeyDown={handleKeyDown}
@@ -263,13 +268,24 @@ function MapNode({
 }
 
 function MapOverflow({ overflow }: { readonly overflow: FocusOverflowViewModel }) {
+  const gt = useGT();
+  const { hidden, zone } = overflow;
   return (
     <text
       x={overflow.x}
       y={overflow.y}
       textAnchor="middle"
       role="img"
-      aria-label={`${overflow.hidden} more ${ZONE_NOUNS[overflow.zone]}`}
+      aria-label={gt`${{ hidden }} more ${select(
+        { zone },
+        {
+          parent: "parent",
+          siblings: "siblings",
+          children: "children",
+          blockedBy: "blockers",
+          blocking: "blocked tickets",
+        },
+      )}`}
       className="fill-muted-foreground text-3xs"
     >
       {overflow.text}
@@ -397,24 +413,34 @@ function KeyRingSwatch() {
   );
 }
 
-const KEY_ENTRIES: ReadonlyArray<{ readonly text: string; readonly swatch: ReactNode }> = [
-  { text: "child to parent", swatch: <KeyTreeSwatch /> },
-  { text: "sibling", swatch: <KeyPeerSwatch /> },
-  { text: "blocks", swatch: <KeyBlocksSwatch /> },
+const KEY_ENTRIES: ReadonlyArray<{
+  readonly id: string;
+  readonly text: string | Msg;
+  readonly swatch: ReactNode;
+}> = [
+  { id: "tree", text: msg("child to parent"), swatch: <KeyTreeSwatch /> },
+  { id: "peer", text: msg("sibling"), swatch: <KeyPeerSwatch /> },
   {
-    text: "has open children",
+    id: "blocks",
+    text: msg({ context: "map key, a line meaning one ticket blocks another" })`blocks`,
+    swatch: <KeyBlocksSwatch />,
+  },
+  {
+    id: "flagged",
+    text: msg("has open children"),
     swatch: <KeyNodeSwatch strokeClass="stroke-warning" strokeWidth={FLAGGED_STROKE_WIDTH} />,
   },
-  { text: "this ticket", swatch: <KeyRingSwatch /> },
+  { id: "centre", text: msg("this ticket"), swatch: <KeyRingSwatch /> },
 ];
 
 function MapKey() {
+  const m = useMessages();
   return (
     <ul className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-3xs text-muted-foreground">
       {KEY_ENTRIES.map((entry) => (
-        <li key={entry.text} className="flex items-center gap-1">
+        <li key={entry.id} className="flex items-center gap-1">
           {entry.swatch}
-          <span>{entry.text}</span>
+          <span>{m(entry.text)}</span>
         </li>
       ))}
     </ul>
@@ -431,6 +457,7 @@ export function MapView({ graph, onFocusIssue }: MapViewProps) {
 }
 
 function MapDiagram({ graph, onFocusIssue }: MapViewProps) {
+  const gt = useGT();
   const width = graph.layout.width + VIEW_MARGIN * 2;
   const height = graph.layout.height + VIEW_MARGIN * 2;
   return (
@@ -439,7 +466,7 @@ function MapDiagram({ graph, onFocusIssue }: MapViewProps) {
       style={{ maxWidth: width }}
       className="mx-auto block h-auto w-full"
       role="group"
-      aria-label="Ticket relation map"
+      aria-label={gt`Ticket relation map`}
     >
       <defs>
         <marker

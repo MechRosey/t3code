@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { ArrowLeftIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -67,6 +68,7 @@ export function BoardSplitLayout({
   readonly drawerMode: BoardDrawerMode;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const { width: containerWidth, observe } = useObservedWidth();
   const splitMode = resolveSplitMode(containerWidth, drawerMode);
   const stacked = splitMode === "stacked";
@@ -89,7 +91,7 @@ export function BoardSplitLayout({
       {detail !== null ? (
         <aside
           ref={returnFocusToOpenerOnUnmount}
-          aria-label="Issue details"
+          aria-label={gt`Issue details`}
           onKeyDown={closeOnEscape}
           style={stacked ? undefined : { width }}
           className={cn(
@@ -124,12 +126,13 @@ function BoardPaneSizeToggle({
   readonly drawerMode: BoardDrawerMode;
   readonly onDrawerModeChange: (mode: BoardDrawerMode) => void;
 }) {
+  const gt = useGT();
   const maximised = drawerMode === "full";
   return (
     <Button
       size="compact"
       variant="ghost-muted"
-      aria-label={maximised ? "Restore the issue pane" : "Maximise the issue pane"}
+      aria-label={maximised ? gt`Restore the issue pane` : gt`Maximise the issue pane`}
       onClick={() => onDrawerModeChange(maximised ? "normal" : "full")}
     >
       {maximised ? <Minimize2Icon className="size-3.5" /> : <Maximize2Icon className="size-3.5" />}
@@ -158,6 +161,7 @@ export function BoardPaneHeader({
   readonly description: ReactNode;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const sizeToggleVisible = splitMode === "split" || drawerMode === "full";
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-border/50 p-4">
@@ -177,7 +181,7 @@ export function BoardPaneHeader({
           <Button
             size="icon-sm"
             variant="ghost-muted"
-            aria-label="Close the issue pane"
+            aria-label={gt`Close the issue pane`}
             onClick={onClose}
           >
             <XIcon className="size-4" />

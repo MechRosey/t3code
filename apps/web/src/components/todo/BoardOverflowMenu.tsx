@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
+import { part, plural, T, useGT } from "gt-react";
 import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -38,6 +39,7 @@ export interface BoardOverflowMenuProps {
 }
 
 export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowMenuProps) {
+  const gt = useGT();
   const mutate = useAtomCommand(todoBoardMutate, { reportFailure: false });
   const regenerate = useAtomCommand(todoBoardRegenerate, { reportFailure: false });
   const [regenerating, setRegenerating] = useState<TodoBoardRegenerateTarget | null>(null);
@@ -47,11 +49,11 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
   const toastArchiveFailure = (issue: TodoIssue, failure: unknown) => {
     toastManager.add({
       type: "error",
-      title: `Could not archive ${issue.id}`,
+      title: gt`Could not archive ${{ id: issue.id }}`,
       description:
         failure instanceof Error && failure.message.length > 0
           ? failure.message
-          : "The board rejected the archive.",
+          : gt`The board rejected the archive.`,
     });
   };
 
@@ -83,7 +85,13 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
     if (archived > 0) {
       toastManager.add({
         type: "success",
-        title: `Archived ${archived} finished ${archived === 1 ? "subtree" : "subtrees"}`,
+        title: gt`${plural(
+          { archived },
+          {
+            one: part`Archived ${{ archived }} finished subtree`,
+            other: part`Archived ${{ archived }} finished subtrees`,
+          },
+        )}`,
       });
     }
   };
@@ -97,19 +105,19 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
           type: "success",
           title:
             target === "index"
-              ? "Rebuilt INDEX.md (board.html refreshed too)"
-              : "Regenerated board.html and board-map.html",
+              ? gt`Rebuilt INDEX.md (board.html refreshed too)`
+              : gt`Regenerated board.html and board-map.html`,
         });
         return;
       }
       const failure = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not regenerate the board",
+        title: gt`Could not regenerate the board`,
         description:
           failure instanceof Error && failure.message.length > 0
             ? failure.message
-            : "The board rejected the rebuild.",
+            : gt`The board rejected the rebuild.`,
       });
     } finally {
       setRegenerating(null);
@@ -120,20 +128,24 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
     <Menu>
       <MenuTrigger
         render={
-          <Button size="icon-sm" variant="ghost-muted" aria-label="Board archive actions">
+          <Button size="icon-sm" variant="ghost-muted" aria-label={gt`Board archive actions`}>
             <EllipsisIcon className="size-4" />
           </Button>
         }
       />
       <MenuPopup align="end" className="min-w-48">
         <MenuItem disabled={sweepCandidates.length === 0} onClick={() => void archiveFinished()}>
-          Archive finished
+          <T>Archive finished</T>
         </MenuItem>
         <MenuSub>
-          <MenuSubTrigger>Archive subtree...</MenuSubTrigger>
+          <MenuSubTrigger>
+            <T>Archive subtree...</T>
+          </MenuSubTrigger>
           <MenuSubPopup className="max-w-64">
             {eligibleSubtrees.length === 0 ? (
-              <MenuItem disabled>No finished subtrees</MenuItem>
+              <MenuItem disabled>
+                <T>No finished subtrees</T>
+              </MenuItem>
             ) : (
               eligibleSubtrees.map((issue) => (
                 <MenuItem key={issue.id} onClick={() => void archiveSubtree(issue)}>
@@ -150,13 +162,13 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
           disabled={regenerating !== null}
           onClick={() => void regenerateArtifacts("board")}
         >
-          Regenerate board.html
+          <T>Regenerate board.html</T>
         </MenuItem>
         <MenuItem
           disabled={regenerating !== null}
           onClick={() => void regenerateArtifacts("index")}
         >
-          Rebuild INDEX.md (also refreshes board.html)
+          <T>Rebuild INDEX.md (also refreshes board.html)</T>
         </MenuItem>
       </MenuPopup>
     </Menu>

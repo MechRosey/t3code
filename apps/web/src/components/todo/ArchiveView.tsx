@@ -5,6 +5,7 @@ import {
   cardHueStyle,
   filterArchiveGroups,
 } from "@t3tools/client-runtime/state/todo-board-view";
+import { T, useGT, Var } from "gt-react";
 import { ArchiveIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -33,14 +34,15 @@ function ArchiveIssuePane({
   readonly onDrawerModeChange: (mode: BoardDrawerMode) => void;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   return (
     <>
       <BoardPaneHeader
         splitMode={splitMode}
         drawerMode={drawerMode}
         onDrawerModeChange={onDrawerModeChange}
-        backLabel="Archive"
-        backAriaLabel="Back to the archive"
+        backLabel={gt({ context: "button label, returns to the archive list" })`Archive`}
+        backAriaLabel={gt`Back to the archive`}
         onClose={onClose}
         title={issue.title}
         description={`${shortBoardId(issue.id)} - ${boardStatusLabel(issue.status)}`}
@@ -61,8 +63,16 @@ function ArchiveIssuePane({
           ) : null}
           {issue.body.trim().length > 0 ? <BoardMarkdown body={issue.body} /> : null}
           <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>created {issue.created}</span>
-            <span>updated {issue.updated}</span>
+            <span>
+              <T>
+                created <Var>{issue.created}</Var>
+              </T>
+            </span>
+            <span>
+              <T>
+                updated <Var>{issue.updated}</Var>
+              </T>
+            </span>
             <span className="truncate font-mono">{issue.markerPath}</span>
           </div>
         </div>
@@ -138,7 +148,9 @@ function ArchiveGroupCard({
         </button>
       ) : (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">No root ticket recorded</span>
+          <span className="text-xs text-muted-foreground">
+            <T>No root ticket recorded</T>
+          </span>
           <span className="ml-auto font-mono text-3xs text-muted-foreground/60">
             {group.dirName}
           </span>
@@ -187,7 +199,9 @@ export function ArchiveView({
   if (archiveQuery.data === null) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-        <p className="text-xs text-muted-foreground">Loading archive…</p>
+        <p className="text-xs text-muted-foreground">
+          <T>Loading archive…</T>
+        </p>
       </div>
     );
   }
@@ -215,15 +229,19 @@ export function ArchiveView({
       primary={
         groups.length === 0 && filterActive ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-4">
-            <p className="text-xs text-muted-foreground">No issues match the active filters.</p>
+            <p className="text-xs text-muted-foreground">
+              <T>No issues match the active filters.</T>
+            </p>
             <Button size="compact" variant="outline" onClick={onClearFilters}>
-              Clear filters
+              <T>Clear filters</T>
             </Button>
           </div>
         ) : groups.length === 0 ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-4">
             <ArchiveIcon className="size-5 text-muted-foreground/50" />
-            <p className="text-xs text-muted-foreground">Nothing archived yet.</p>
+            <p className="text-xs text-muted-foreground">
+              <T>Nothing archived yet.</T>
+            </p>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">

@@ -1,3 +1,4 @@
+import { T } from "gt-react";
 import { Suspense, use } from "react";
 
 type MermaidRenderState =
@@ -49,7 +50,9 @@ function MermaidDiagram({ source }: { readonly source: string }) {
         <pre className="overflow-x-auto rounded-md bg-foreground/10 p-2 font-mono text-xs text-muted-foreground">
           {source}
         </pre>
-        <span className="text-xs text-error">Diagram failed to render</span>
+        <span className="text-xs text-error">
+          <T>Diagram failed to render</T>
+        </span>
       </div>
     );
   }

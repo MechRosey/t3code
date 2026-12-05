@@ -3,8 +3,9 @@ import {
   boardStatusColourClass,
   boardStatusLabel,
 } from "@t3tools/client-runtime/state/todo-board-view";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { GitCompareIcon, PlusIcon, XIcon, ZapIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -47,7 +48,8 @@ function RelationMap({
   readonly onFocusIssue: (issueId: string) => void;
 }) {
   const { width, observe } = useObservedWidth(snapAvailableWidth);
-  const graph = useMemo(() => buildFocusGraph(issues, centreId, width), [issues, centreId, width]);
+  const resolve = useMessages();
+  const graph = buildFocusGraph(issues, centreId, width, resolve);
   return (
     <div ref={observe}>
       {graph.nodes.length > 0 ? <MapView graph={graph} onFocusIssue={onFocusIssue} /> : null}
@@ -92,6 +94,7 @@ export function BoardIssuePane({
   readonly onViewDiff: () => void;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const [commentText, setCommentText] = useState("");
   const [commentActor, setCommentActor] = useState(DEFAULT_COMMENT_ACTOR);
   const [submittingComment, setSubmittingComment] = useState(false);
@@ -119,8 +122,8 @@ export function BoardIssuePane({
         splitMode={splitMode}
         drawerMode={drawerMode}
         onDrawerModeChange={onDrawerModeChange}
-        backLabel="Board"
-        backAriaLabel="Back to the board"
+        backLabel={gt({ context: "button label, returns to the board" })`Board`}
+        backAriaLabel={gt`Back to the board`}
         onClose={onClose}
         tools={<CopyIssueIdButton issue={issue} />}
         title={issue.title}
@@ -135,7 +138,7 @@ export function BoardIssuePane({
             <Menu>
               <MenuTrigger
                 render={
-                  <Button size="compact" variant="outline" aria-label="Change status">
+                  <Button size="compact" variant="outline" aria-label={gt`Change status`}>
                     {boardStatusLabel(issue.status)}
                   </Button>
                 }
@@ -159,21 +162,21 @@ export function BoardIssuePane({
               size="compact"
               variant="outline"
               disabled={dispatchInFlight}
-              aria-label={`Dispatch todo -read ${issue.id}`}
+              aria-label={gt`Dispatch todo -read ${{ id: issue.id }}`}
               onClick={() => onDispatch(issue, "read")}
             >
               <ZapIcon className="size-3" />
-              Read
+              <T context="button that sends an agent to read the ticket">Read</T>
             </Button>
             <Button
               size="compact"
               variant="outline"
               disabled={dispatchInFlight}
-              aria-label={`Dispatch todo -do ${issue.id}`}
+              aria-label={gt`Dispatch todo -do ${{ id: issue.id }}`}
               onClick={() => onDispatch(issue, "doing")}
             >
               <ZapIcon className="size-3" />
-              Do
+              <T context="button that sends an agent to do the ticket">Do</T>
             </Button>
             {viewDiff !== null ? (
               <Tooltip>
@@ -182,17 +185,17 @@ export function BoardIssuePane({
                     size="compact"
                     variant="outline"
                     disabled={viewDiff.threadMissing}
-                    aria-label="View the diff of the thread recorded for this ticket"
+                    aria-label={gt`View the diff of the thread recorded for this ticket`}
                     onClick={onViewDiff}
                   >
                     <GitCompareIcon className="size-3" />
-                    View diff
+                    <T>View diff</T>
                   </Button>
                 </TooltipTrigger>
                 <TooltipPopup>
                   {viewDiff.threadMissing
-                    ? "The recorded thread is gone"
-                    : "Open the recorded thread's diff"}
+                    ? gt`The recorded thread is gone`
+                    : gt`Open the recorded thread's diff`}
                 </TooltipPopup>
               </Tooltip>
             ) : null}
@@ -204,7 +207,7 @@ export function BoardIssuePane({
                 {tag}
                 <button
                   type="button"
-                  aria-label={`Remove tag ${tag}`}
+                  aria-label={gt`Remove tag ${{ tag }}`}
                   className="cursor-pointer rounded-sm text-muted-foreground/50 outline-none hover:text-foreground focus-visible:text-foreground"
                   onClick={() => onTagRemove(issue, tag)}
                 >
@@ -215,9 +218,11 @@ export function BoardIssuePane({
             <Menu>
               <MenuTrigger
                 render={
-                  <Button size="compact" variant="ghost-muted" aria-label="Add a tag">
+                  <Button size="compact" variant="ghost-muted" aria-label={gt`Add a tag`}>
                     <PlusIcon className="size-3" />
-                    <span>Add tag</span>
+                    <span>
+                      <T>Add tag</T>
+                    </span>
                   </Button>
                 }
               />
@@ -229,7 +234,9 @@ export function BoardIssuePane({
                     </MenuItem>
                   ))
                 ) : (
-                  <MenuGroupLabel>No unused board tags</MenuGroupLabel>
+                  <MenuGroupLabel>
+                    <T>No unused board tags</T>
+                  </MenuGroupLabel>
                 )}
                 <MenuSeparator />
                 <div
@@ -243,8 +250,8 @@ export function BoardIssuePane({
                   <Input
                     size="compact"
                     className="flex-1"
-                    placeholder="New tag"
-                    aria-label="New tag"
+                    placeholder={gt`New tag`}
+                    aria-label={gt`New tag`}
                     value={newTagText}
                     onChange={(event) => setNewTagText(event.currentTarget.value)}
                     onKeyDown={(event) => {
@@ -255,7 +262,7 @@ export function BoardIssuePane({
                     }}
                   />
                   <Button size="compact" disabled={preparedTag === null} onClick={submitNewTag}>
-                    Add
+                    <T context="button that adds the typed tag">Add</T>
                   </Button>
                 </div>
               </MenuPopup>
@@ -265,8 +272,8 @@ export function BoardIssuePane({
           <div className="flex flex-col gap-2">
             <Textarea
               size="sm"
-              placeholder="Add a comment to the ticket log"
-              aria-label="Comment text"
+              placeholder={gt`Add a comment to the ticket log`}
+              aria-label={gt`Comment text`}
               value={commentText}
               onChange={(event) => setCommentText(event.currentTarget.value)}
             />
@@ -274,8 +281,8 @@ export function BoardIssuePane({
               <Input
                 size="compact"
                 className="flex-1"
-                placeholder="Commenting as"
-                aria-label="Commenting as"
+                placeholder={gt`Commenting as`}
+                aria-label={gt`Commenting as`}
                 value={commentActor}
                 onChange={(event) => setCommentActor(event.currentTarget.value)}
               />
@@ -285,13 +292,21 @@ export function BoardIssuePane({
                 disabled={preparedComment === null || submittingComment}
                 onClick={() => void submitComment()}
               >
-                Comment
+                <T context="button that posts the comment">Comment</T>
               </Button>
             </div>
           </div>
           <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>created {issue.created}</span>
-            <span>updated {issue.updated}</span>
+            <span>
+              <T>
+                created <Var>{issue.created}</Var>
+              </T>
+            </span>
+            <span>
+              <T>
+                updated <Var>{issue.updated}</Var>
+              </T>
+            </span>
             <span className="truncate font-mono">{issue.markerPath}</span>
           </div>
         </div>
