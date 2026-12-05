@@ -3981,6 +3981,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 }
 
 function SidebarProjectBoardButton({ project }: { project: SidebarProjectSnapshot }) {
+  const gt = useGT();
   const router = useRouter();
   return (
     <Button
@@ -3988,7 +3989,7 @@ function SidebarProjectBoardButton({ project }: { project: SidebarProjectSnapsho
       variant="ghost-muted"
       tabIndex={-1}
       aria-hidden="true"
-      title={`Open board for ${project.displayName}`}
+      title={gt`Open board for ${{ name: project.displayName }}`}
       className="size-6"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {

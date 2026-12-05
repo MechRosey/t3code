@@ -1,4 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { SquareKanban } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
@@ -34,6 +35,7 @@ export const Route = createFileRoute("/_chat/board")({
 });
 
 function BoardRouteView() {
+  const gt = useGT();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const projects = useProjects();
@@ -53,9 +55,11 @@ function BoardRouteView() {
   return (
     <div className="@container/board flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-        <WorkspaceBreadcrumb ariaLabel="Board breadcrumb">
+        <WorkspaceBreadcrumb ariaLabel={gt`Board breadcrumb`}>
           <WorkspaceBreadcrumbItem current>
-            <h1 className="truncate">Board</h1>
+            <h1 className="truncate">
+              <T>Board</T>
+            </h1>
           </WorkspaceBreadcrumbItem>
           {breadcrumbLabel !== null ? (
             <WorkspaceBreadcrumbItem className="shrink gap-1.5">
@@ -88,7 +92,7 @@ function BoardRouteView() {
         ) : (
           <div className="flex h-full items-center justify-center p-4">
             <p className="text-sm text-muted-foreground">
-              Open the board from a project that has one.
+              <T>Open the board from a project that has one.</T>
             </p>
           </div>
         )}

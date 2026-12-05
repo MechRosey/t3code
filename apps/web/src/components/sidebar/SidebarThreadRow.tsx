@@ -2399,12 +2399,14 @@ function SidebarRowProjectBoardButton({
   displayName: string | null;
   onOpen: (project: EnvironmentProject) => void;
 }) {
+  const gt = useGT();
+  const boardName = displayName ?? project.title;
   return (
     <Button
       size="icon-micro"
       variant="ghost-muted"
       tabIndex={-1}
-      title={`Open board for ${displayName ?? project.title}`}
+      title={gt`Open board for ${{ name: boardName }}`}
       className="shrink-0"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
