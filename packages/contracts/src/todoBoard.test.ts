@@ -32,6 +32,15 @@ describe("TodoBoardMutateInput", () => {
     expect(
       decodeMutate({ ...cwd, action: "comment", id: "abc12-x", text: "note", by: "tester" }),
     ).toMatchObject({ action: "comment" });
+    expect(
+      decodeMutate({
+        ...cwd,
+        action: "status",
+        id: "abc12-x",
+        status: "cancelled",
+        openChildren: "deparent",
+      }),
+    ).toMatchObject({ action: "status", openChildren: "deparent" });
     expect(decodeMutate({ ...cwd, action: "tag", id: "abc12-x", tag: "beta" })).toMatchObject({
       action: "tag",
     });
@@ -53,7 +62,16 @@ describe("TodoBoardMutateInput", () => {
     });
   });
 
-  it("rejects unknown verbs and link types", () => {
+  it("rejects unknown verbs, link types and open-children modes", () => {
+    expect(() =>
+      decodeMutate({
+        cwd: "C:\\proj",
+        action: "status",
+        id: "abc12-x",
+        status: "cancelled",
+        openChildren: "orphan",
+      }),
+    ).toThrow();
     expect(() =>
       decodeMutate({ cwd: "C:\\proj", action: "retitle", id: "abc12-x", title: "T" }),
     ).toThrow();

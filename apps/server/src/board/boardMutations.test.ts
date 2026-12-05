@@ -7,13 +7,18 @@ import * as FileSystem from "effect/FileSystem";
 import { parseIssue, serializeIssue, type BoardIssue } from "./frontmatter.ts";
 import {
   applyComment,
+  applyDepthColour,
   applyLink,
   applyRollup,
   applyStatus,
   applyTag,
+  assertDeparentDestinationsFree,
   assertStatusChildrenGuard,
   assertSubtreeClosed,
   BoardRuleError,
+  nextRootHue,
+  openSubtreeCloseOrder,
+  planDeparentMoves,
 } from "./mutations.ts";
 import { findMarkerPath, readFixture } from "./fixtures.ts";
 
@@ -199,6 +204,83 @@ it.layer(NodeServices.layer)((it) => {
       expect(() =>
         assertStatusChildrenGuard("e594b", "done", openChildren, undefined),
       ).not.toThrow();
+    });
+  });
+
+  describe("open children resolution rules", () => {
+    const FULL_PALETTE = [0, 60, 120, 180, 240, 300, 30, 90, 150, 210, 270, 330];
+
+    it("orders the open members of a subtree deepest first and skips closed ones", () => {
+      const order = openSubtreeCloseOrder([
+        { rel: "p/a", status: "backlog" },
+        { rel: "p/a/b/c", status: "doing" },
+        { rel: "p/a/b", status: "done" },
+        { rel: "p/d", status: "blocked" },
+        { rel: "p/a/e", status: "read" },
+      ]);
+
+      expect(order).toEqual(["p/a/b/c", "p/a/e", "p/a", "p/d"]);
+    });
+
+    it("plans a move up one level for each open direct child only", () => {
+      const members = [
+        { rel: "a/b/c", status: "backlog" },
+        { rel: "a/b/c/d", status: "backlog" },
+        { rel: "a/b/x", status: "done" },
+      ];
+
+      expect(planDeparentMoves("a/b", members)).toEqual([{ fromRel: "a/b/c", toRel: "a/c" }]);
+      expect(planDeparentMoves("a", [{ rel: "a/c", status: "doing" }])).toEqual([
+        { fromRel: "a/c", toRel: "c" },
+      ]);
+    });
+
+    it("refuses a deparent whose destination folder is already taken", () => {
+      const moves = [
+        { fromRel: "a/b/c", toRel: "a/c" },
+        { fromRel: "a/b/d", toRel: "a/d" },
+      ];
+
+      expect(() => assertDeparentDestinationsFree(moves, new Set())).not.toThrow();
+      expect(() => assertDeparentDestinationsFree(moves, new Set(["a/d"]))).toThrow(BoardRuleError);
+      expect(() => assertDeparentDestinationsFree(moves, new Set(["a/d"]))).toThrow(
+        "Cannot deparent a/b/d - a/d already exists.",
+      );
+    });
+
+    it("picks the next root hue from the palette, then bisects the largest gap", () => {
+      expect(nextRootHue([])).toBe(0);
+      expect(nextRootHue([0])).toBe(60);
+      expect(nextRootHue(FULL_PALETTE)).toBe(15);
+      expect(nextRootHue([...FULL_PALETTE, 15])).toBe(45);
+    });
+
+    it("keeps colour present exactly when the issue is at depth 0", () => {
+      const bare: BoardIssue = {
+        fm: {
+          id: "x",
+          title: "X",
+          status: "backlog",
+          created: "2026-09-20 12:00",
+          updated: "2026-09-20 12:00",
+          colour: undefined,
+          epic: undefined,
+          tags: [],
+          links: { blocks: [], relates: [] },
+        },
+        body: "",
+      };
+      const coloured: BoardIssue = { ...bare, fm: { ...bare.fm, colour: "90" } };
+
+      const promoted = applyDepthColour(bare, 0, FULL_PALETTE, NOW);
+      const demoted = applyDepthColour(coloured, 1, FULL_PALETTE, NOW);
+
+      expect(promoted.fm.colour).toBe("15");
+      expect(promoted.fm.updated).toBe(NOW);
+      expect(demoted.fm.colour).toBeUndefined();
+      expect(demoted.fm.updated).toBe(NOW);
+      expect(applyDepthColour(coloured, 0, FULL_PALETTE, NOW)).toBe(coloured);
+      expect(applyDepthColour(bare, 1, FULL_PALETTE, NOW)).toBe(bare);
     });
   });
 

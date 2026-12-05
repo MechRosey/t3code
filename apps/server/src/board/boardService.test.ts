@@ -14,6 +14,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as TodoBoard from "./TodoBoard.ts";
 import { TodoBoardReadResult, type TodoBoardSnapshot } from "@t3tools/contracts";
+import { serializeIssue, type BoardIssue } from "./frontmatter.ts";
 import { ensureUnchanged } from "./issues.ts";
 import { installBoard, readFixture } from "./fixtures.ts";
 
@@ -91,6 +92,29 @@ const setBoardTime = (stamp: string) =>
     });
     return DateTime.toEpochMillis(zoned);
   }).pipe(Effect.flatMap((millis) => TestClock.setTime(millis)));
+
+const STALE_STAMP = "2026-01-01 00:00";
+
+const writeIssue = Effect.fn("writeIssue")(function* (dir: string, id: string, status: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(dir, { recursive: true });
+  const issue: BoardIssue = {
+    fm: {
+      id,
+      title: id,
+      status,
+      created: STALE_STAMP,
+      updated: STALE_STAMP,
+      colour: undefined,
+      epic: undefined,
+      tags: [],
+      links: { blocks: [], relates: [] },
+    },
+    body: "",
+  };
+  yield* fs.writeFileString(path.join(dir, `${id}.md`), serializeIssue(issue));
+});
 
 const expectSameBytes = (actual: Buffer, expected: Buffer) => {
   if (Buffer.compare(actual, expected) === 0) return;
@@ -529,6 +553,176 @@ describe("TodoBoard service", () => {
           expect(archived).toBe(true);
           expect(yield* fs.exists(path.join(boardDir, "e594b-rollup-child"))).toBe(false);
         }),
+    );
+
+    it.effect("cancels the whole open subtree bottom-up with openChildren close", () =>
+      Effect.gen(function* () {
+        const { boardDir, cwd } = yield* installBoard("board-before");
+        yield* setBoardTime("2026-09-20 12:00");
+        const board = yield* TodoBoard.TodoBoard;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const parentDir = path.join(boardDir, "0f853-board-foundation", "6ba55-parser-fidelity");
+        yield* writeIssue(path.join(parentDir, "aaaaa-done-leaf"), "aaaaa-done-leaf", "done");
+        yield* fs.writeFileString(
+          path.join(boardDir, "SEQUENCE.md"),
+          "6ba55\r\nd897a\r\n762b5\r\n",
+        );
+
+        const result = yield* board.mutate({
+          action: "status",
+          cwd,
+          id: "0f853-board-foundation",
+          status: "cancelled",
+          openChildren: "close",
+        });
+
+        expect(result.issue.status).toBe("cancelled");
+        const snapshot = yield* board.read({ cwd });
+        const statusOf = (id: string) => snapshot.issues.find((issue) => issue.id === id)?.status;
+        expect(statusOf("0f853-board-foundation")).toBe("cancelled");
+        expect(statusOf("6ba55-parser-fidelity")).toBe("cancelled");
+        expect(statusOf("d897a-byte-round-trip")).toBe("cancelled");
+        expect(statusOf("aaaaa-done-leaf")).toBe("done");
+        expect(snapshot.issues.find((issue) => issue.id === "aaaaa-done-leaf")?.updated).toBe(
+          STALE_STAMP,
+        );
+        expect(
+          yield* fs.exists(
+            path.join(parentDir, "d897a-byte-round-trip", "d897a-byte-round-trip.md"),
+          ),
+        ).toBe(true);
+        const sequenceText = yield* fs.readFileString(path.join(boardDir, "SEQUENCE.md"));
+        expect(sequenceText).not.toContain("6ba55");
+        expect(sequenceText).not.toContain("d897a");
+        expect(sequenceText).toContain("762b5");
+      }),
+    );
+
+    it.effect("moves open children up to the grandparent with openChildren deparent", () =>
+      Effect.gen(function* () {
+        const { boardDir, cwd } = yield* installBoard("board-before");
+        yield* setBoardTime("2026-09-20 12:00");
+        const board = yield* TodoBoard.TodoBoard;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cancelledDir = path.join(boardDir, "0f853-board-foundation", "6ba55-parser-fidelity");
+        yield* writeIssue(
+          path.join(cancelledDir, "bbbbb-closed-child"),
+          "bbbbb-closed-child",
+          "done",
+        );
+
+        const result = yield* board.mutate({
+          action: "status",
+          cwd,
+          id: "6ba55-parser-fidelity",
+          status: "cancelled",
+          openChildren: "deparent",
+        });
+
+        expect(result.issue.status).toBe("cancelled");
+        const snapshot = yield* board.read({ cwd });
+        const find = (id: string) => snapshot.issues.find((issue) => issue.id === id);
+        expect(find("d897a-byte-round-trip")).toMatchObject({
+          parentId: "0f853-board-foundation",
+          depth: 1,
+          status: "backlog",
+        });
+        expect(find("d897a-byte-round-trip")?.markerPath.replace(/\\/g, "/")).toContain(
+          "0f853-board-foundation/d897a-byte-round-trip/d897a-byte-round-trip.md",
+        );
+        expect(find("bbbbb-closed-child")).toMatchObject({
+          parentId: "6ba55-parser-fidelity",
+          status: "done",
+        });
+        expect(yield* fs.exists(path.join(cancelledDir, "d897a-byte-round-trip"))).toBe(false);
+        const moved = yield* fs.readFileString(
+          path.join(
+            boardDir,
+            "0f853-board-foundation",
+            "d897a-byte-round-trip",
+            "d897a-byte-round-trip.md",
+          ),
+        );
+        expect(moved).not.toContain("colour:");
+      }),
+    );
+
+    it.effect(
+      "promotes open children to top level with a fresh colour when the parent is a root",
+      () =>
+        Effect.gen(function* () {
+          const { boardDir, cwd } = yield* installBoard("board-before");
+          yield* setBoardTime("2026-09-20 12:00");
+          const board = yield* TodoBoard.TodoBoard;
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const rootDir = path.join(boardDir, "e594b-rollup-child");
+          yield* writeIssue(
+            path.join(rootDir, "ccccc-closed-child"),
+            "ccccc-closed-child",
+            "cancelled",
+          );
+
+          yield* board.mutate({
+            action: "status",
+            cwd,
+            id: "e594b-rollup-child",
+            status: "cancelled",
+            openChildren: "deparent",
+          });
+
+          const snapshot = yield* board.read({ cwd });
+          const find = (id: string) => snapshot.issues.find((issue) => issue.id === id);
+          expect(find("0fef4-rollup-grandchild")).toMatchObject({
+            parentId: null,
+            depth: 0,
+            rootHue: 15,
+          });
+          expect(find("ccccc-closed-child")).toMatchObject({ parentId: "e594b-rollup-child" });
+          expect(find("e594b-rollup-child")?.status).toBe("cancelled");
+          const promoted = yield* fs.readFileString(
+            path.join(boardDir, "0fef4-rollup-grandchild", "0fef4-rollup-grandchild.md"),
+          );
+          expect(promoted).toContain("colour: 15");
+        }),
+    );
+
+    it.effect("changes nothing when a deparent destination is already taken", () =>
+      Effect.gen(function* () {
+        const { boardDir, cwd } = yield* installBoard("board-before");
+        yield* setBoardTime("2026-09-20 12:00");
+        const board = yield* TodoBoard.TodoBoard;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const grandparentDir = path.join(boardDir, "0f853-board-foundation");
+        const cancelledDir = path.join(grandparentDir, "6ba55-parser-fidelity");
+        yield* writeIssue(
+          path.join(cancelledDir, "zzzzz-open-child"),
+          "zzzzz-open-child",
+          "backlog",
+        );
+        yield* fs.makeDirectory(path.join(grandparentDir, "zzzzz-open-child"));
+
+        const error = yield* board
+          .mutate({
+            action: "status",
+            cwd,
+            id: "6ba55-parser-fidelity",
+            status: "cancelled",
+            openChildren: "deparent",
+          })
+          .pipe(Effect.flip);
+
+        expect(error.failure).toBe("conflict");
+        expect(error.message).toContain("zzzzz-open-child");
+        const snapshot = yield* board.read({ cwd });
+        const find = (id: string) => snapshot.issues.find((issue) => issue.id === id);
+        expect(find("6ba55-parser-fidelity")?.status).toBe("backlog");
+        expect(find("d897a-byte-round-trip")?.parentId).toBe("6ba55-parser-fidelity");
+        expect(find("zzzzz-open-child")?.parentId).toBe("6ba55-parser-fidelity");
+      }),
     );
 
     it.effect("migrates a drifted marker name to the canonical name on mutation", () =>
