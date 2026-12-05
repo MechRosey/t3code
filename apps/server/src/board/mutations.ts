@@ -9,13 +9,15 @@ import {
   type BoardLinkType,
 } from "./vocabulary.ts";
 import { resolveLinkId } from "./issues.ts";
+import { isClosedStatus } from "./sequence.ts";
 
 export type BoardRuleFailure =
   | "invalid_status"
   | "invalid_link_type"
   | "open_children"
   | "subtree_open"
-  | "no_parent";
+  | "no_parent"
+  | "conflict";
 
 export class BoardRuleError extends Schema.TaggedError<BoardRuleError>()("BoardRuleError", {
   failure: Schema.Literals([
@@ -24,6 +26,7 @@ export class BoardRuleError extends Schema.TaggedError<BoardRuleError>()("BoardR
     "open_children",
     "subtree_open",
     "no_parent",
+    "conflict",
   ]),
   message: Schema.String,
 }) {}
@@ -80,6 +83,97 @@ export const assertSubtreeClosed = (
       message: `Cannot archive ${typedId} - subtree has open issues:\n${list}`,
     });
   }
+};
+
+const PATH_SEPARATOR = "/";
+const ROOT_HUE_PALETTE: ReadonlyArray<number> = [
+  0, 60, 120, 180, 240, 300, 30, 90, 150, 210, 270, 330,
+];
+const FULL_CIRCLE_DEGREES = 360;
+
+export interface SubtreeMember {
+  readonly rel: string;
+  readonly status: string;
+}
+
+export interface DeparentMove {
+  readonly fromRel: string;
+  readonly toRel: string;
+}
+
+const relDepth = (rel: string): number => rel.split(PATH_SEPARATOR).length;
+
+const parentRel = (rel: string): string =>
+  rel.split(PATH_SEPARATOR).slice(0, -1).join(PATH_SEPARATOR);
+
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+export const openSubtreeCloseOrder = (members: ReadonlyArray<SubtreeMember>): Array<string> =>
+  members
+    .filter((member) => !isClosedStatus(member.status))
+    .map((member) => member.rel)
+    .toSorted((a, b) => relDepth(b) - relDepth(a) || compareText(a, b));
+
+export const planDeparentMoves = (
+  targetRel: string,
+  members: ReadonlyArray<SubtreeMember>,
+): Array<DeparentMove> => {
+  const childPrefix = `${targetRel}${PATH_SEPARATOR}`;
+  const destinationParent = parentRel(targetRel);
+  return members
+    .filter((member) => member.rel.startsWith(childPrefix))
+    .filter((member) => !member.rel.slice(childPrefix.length).includes(PATH_SEPARATOR))
+    .filter((member) => !isClosedStatus(member.status))
+    .map((member) => {
+      const name = member.rel.slice(childPrefix.length);
+      return {
+        fromRel: member.rel,
+        toRel: destinationParent === "" ? name : `${destinationParent}${PATH_SEPARATOR}${name}`,
+      };
+    });
+};
+
+export const assertDeparentDestinationsFree = (
+  moves: ReadonlyArray<DeparentMove>,
+  occupiedRels: ReadonlySet<string>,
+): void => {
+  const taken = moves.filter((move) => occupiedRels.has(move.toRel));
+  if (taken.length > 0) {
+    const list = taken.map(
+      (move) => `Cannot deparent ${move.fromRel} - ${move.toRel} already exists.`,
+    );
+    throw new BoardRuleError({ failure: "conflict", message: list.join("\n") });
+  }
+};
+
+export const nextRootHue = (existingHues: ReadonlyArray<number>): number => {
+  const unused = ROOT_HUE_PALETTE.find((hue) => !existingHues.includes(hue));
+  if (unused !== undefined) return unused;
+  const sorted = existingHues.toSorted((a, b) => a - b);
+  let widestGap = -1;
+  let widestMidpoint = 0;
+  sorted.forEach((lower, index) => {
+    const upper = sorted[index + 1] ?? (sorted[0] ?? 0) + FULL_CIRCLE_DEGREES;
+    if (upper - lower > widestGap) {
+      widestGap = upper - lower;
+      widestMidpoint = Math.floor((lower + upper) / 2) % FULL_CIRCLE_DEGREES;
+    }
+  });
+  return widestMidpoint;
+};
+
+export const applyDepthColour = (
+  issue: BoardIssue,
+  depth: number,
+  existingRootHues: ReadonlyArray<number>,
+  now: string,
+): BoardIssue => {
+  const hasColour = issue.fm.colour !== undefined && issue.fm.colour !== "";
+  const isRoot = depth === 0;
+  if (isRoot === hasColour) return issue;
+  const next = withUpdated(issue, now);
+  next.fm.colour = isRoot ? String(nextRootHue(existingRootHues)) : undefined;
+  return next;
 };
 
 const addLogEntry = (body: string, entry: string): string => {

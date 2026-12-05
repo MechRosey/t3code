@@ -63,12 +63,16 @@ export type TodoBoardReadInput = typeof TodoBoardReadInput.Type;
 export const TodoBoardReadResult = TodoBoardSnapshot;
 export type TodoBoardReadResult = typeof TodoBoardReadResult.Type;
 
+export const TodoBoardOpenChildrenMode = Schema.Literals(["close", "deparent"]);
+export type TodoBoardOpenChildrenMode = typeof TodoBoardOpenChildrenMode.Type;
+
 export const TodoBoardStatusAction = Schema.Struct({
   action: Schema.Literal("status"),
   cwd: TrimmedNonEmptyString,
   id: TrimmedNonEmptyString,
   status: TrimmedNonEmptyString,
   force: Schema.optional(Schema.Boolean),
+  openChildren: Schema.optional(TodoBoardOpenChildrenMode),
 });
 export type TodoBoardStatusAction = typeof TodoBoardStatusAction.Type;
 

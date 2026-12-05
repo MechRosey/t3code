@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 
 import {
   type TodoBoardMutateInput,
+  type TodoBoardOpenChildrenMode,
   type TodoBoardRegenerateTarget,
   type TodoBoardSequenceInput,
   type TodoBoardSequenceResult,
@@ -48,13 +49,18 @@ import {
 } from "./issues.ts";
 import {
   applyComment,
+  applyDepthColour,
   applyLink,
   applyRollup,
   applyStatus,
   applyTag,
+  assertDeparentDestinationsFree,
   assertStatusChildrenGuard,
   assertSubtreeClosed,
   BoardRuleError,
+  type DeparentMove,
+  openSubtreeCloseOrder,
+  planDeparentMoves,
 } from "./mutations.ts";
 import { getSectionMap, type IssueSections } from "./sections.ts";
 import {
@@ -88,6 +94,7 @@ interface WatchEntry {
   readonly state: Ref.Ref<{ seq: number; snapshot: TodoBoardSnapshot | null }>;
 }
 
+const CANCELLED_STATUS = "cancelled";
 const POINTER_FILE = ".todo.html";
 const POINTER_PATTERN = /<script\b[^>]*\bid="todo-pointer"[^>]*>([\s\S]*?)<\/script>/;
 
@@ -531,6 +538,120 @@ const make = Effect.gen(function* () {
     yield* Effect.forEach([root, ...epicDirs.values()], pruneSequenceDir, { discard: true });
   });
 
+  const readSubtree = Effect.fn("TodoBoard.readSubtree")(function* (
+    root: string,
+    dirs: ReadonlyArray<IssueDir>,
+    target: IssueDir,
+  ) {
+    const members: Array<{
+      readonly dir: IssueDir;
+      readonly rel: string;
+      readonly status: string;
+      readonly text: string;
+      readonly stat: MarkerStat;
+    }> = [];
+    for (const dir of dirs) {
+      if (!dir.rel.startsWith(`${target.rel}/`)) continue;
+      const { text, stat } = yield* readMarker(root, dir);
+      members.push({ dir, rel: dir.rel, status: parseIssue(text, dir.name).fm.status, text, stat });
+    }
+    return members;
+  });
+
+  const closeOpenSubtree = Effect.fn("TodoBoard.closeOpenSubtree")(function* (
+    root: string,
+    dirs: ReadonlyArray<IssueDir>,
+    target: IssueDir,
+    now: string,
+  ) {
+    const members = yield* readSubtree(root, dirs, target);
+    for (const rel of openSubtreeCloseOrder(members)) {
+      const member = members.find((candidate) => candidate.rel === rel);
+      if (member === undefined) continue;
+      const parsed = parseIssue(member.text, member.dir.name);
+      const next = yield* runRule(() => applyStatus(parsed, { status: CANCELLED_STATUS }, now));
+      yield* writeMarker(root, member.dir, next, member.stat);
+      yield* removeFromSequence(root, dirs, member.dir);
+    }
+    return dirs;
+  });
+
+  const readRootHues = Effect.fn("TodoBoard.readRootHues")(function* (
+    root: string,
+    dirs: ReadonlyArray<IssueDir>,
+  ) {
+    const hues: Array<number> = [];
+    for (const dir of dirs) {
+      if (dir.rel.includes("/")) continue;
+      const { text } = yield* readMarker(root, dir);
+      const hue = toRootHue(parseIssue(text, dir.name).fm.colour);
+      if (hue !== null) hues.push(hue);
+    }
+    return hues;
+  });
+
+  const renameIssueDir = Effect.fn("TodoBoard.renameIssueDir")(function* (
+    root: string,
+    move: DeparentMove,
+  ) {
+    yield* fs
+      .rename(path.join(root, move.fromRel), path.join(root, move.toRel))
+      .pipe(
+        Effect.mapError((cause) =>
+          toError("operation_failed", `Failed to move ${move.fromRel}`, cause),
+        ),
+      );
+  });
+
+  const deparentOpenChildren = Effect.fn("TodoBoard.deparentOpenChildren")(function* (
+    root: string,
+    dirs: ReadonlyArray<IssueDir>,
+    target: IssueDir,
+    now: string,
+  ) {
+    const members = yield* readSubtree(root, dirs, target);
+    const moves = planDeparentMoves(target.rel, members);
+    const occupied = new Set<string>();
+    for (const move of moves) {
+      if (yield* existsDirectory(path.join(root, move.toRel))) occupied.add(move.toRel);
+    }
+    yield* runRule(() => assertDeparentDestinationsFree(moves, occupied));
+    const hues = yield* readRootHues(root, dirs);
+    for (const move of moves) {
+      yield* renameIssueDir(root, move);
+    }
+    for (const move of moves) {
+      const member = members.find((candidate) => candidate.rel === move.fromRel);
+      if (member === undefined) continue;
+      const movedDir: IssueDir = {
+        name: member.dir.name,
+        rel: move.toRel,
+        markerRel: `${move.toRel}${member.dir.markerRel.slice(move.fromRel.length)}`,
+      };
+      const { text, stat } = yield* readMarker(root, movedDir);
+      const parsed = parseIssue(text, movedDir.name);
+      const depth = move.toRel.split("/").length - 1;
+      const next = applyDepthColour(parsed, depth, hues, now);
+      if (next === parsed) continue;
+      yield* writeMarker(root, movedDir, next, stat);
+      const hue = toRootHue(next.fm.colour);
+      if (hue !== null) hues.push(hue);
+    }
+    return yield* listIssueDirs(root);
+  });
+
+  const resolveOpenChildren = Effect.fn("TodoBoard.resolveOpenChildren")(function* (
+    root: string,
+    dirs: ReadonlyArray<IssueDir>,
+    target: IssueDir,
+    mode: TodoBoardOpenChildrenMode,
+    now: string,
+  ) {
+    return mode === "close"
+      ? yield* closeOpenSubtree(root, dirs, target, now)
+      : yield* deparentOpenChildren(root, dirs, target, now);
+  });
+
   const mutateAt = Effect.fn("TodoBoard.mutateAt")(function* (
     root: string,
     input: TodoBoardMutateInput,
@@ -541,9 +662,13 @@ const make = Effect.gen(function* () {
 
     switch (input.action) {
       case "status": {
+        const statusDirs =
+          input.openChildren !== undefined && canonicalStatus(input.status) === CANCELLED_STATUS
+            ? yield* resolveOpenChildren(root, dirs, target, input.openChildren, now)
+            : dirs;
         const children: Array<{ id: string; status: string }> = [];
         const prefix = `${target.rel}/`;
-        for (const dir of dirs) {
+        for (const dir of statusDirs) {
           if (!dir.rel.startsWith(prefix)) continue;
           if (dir.rel.slice(prefix.length).includes("/")) continue;
           const { text } = yield* readMarker(root, dir);
@@ -558,7 +683,7 @@ const make = Effect.gen(function* () {
         const next = yield* runRule(() => applyStatus(parsed, { status: input.status }, now));
         yield* writeMarker(root, target, next, stat);
         if (isClosedStatus(next.fm.status)) {
-          yield* removeFromSequence(root, dirs, target);
+          yield* removeFromSequence(root, statusDirs, target);
         }
         return { issue: yield* rebuildFromDisk(root, parsed.fm.id) };
       }
