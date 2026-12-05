@@ -17,6 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { classifyTodoBoardFailure } from "@t3tools/client-runtime/state/todo-board-status";
 import { DndContext, useDroppable, type DragEndEvent } from "@dnd-kit/core";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowDownUpIcon,
   Maximize2Icon,
@@ -219,23 +220,25 @@ function BoardDropChip({
 }
 
 function BoardActionNowTarget({ status }: { readonly status: string }) {
+  const gt = useGT();
   return (
     <BoardDropChip
       dropId={`dispatch:${status}`}
-      ariaLabel="Drop a card here to action it right away"
+      ariaLabel={gt`Drop a card here to action it right away`}
       icon={<ZapIcon className="size-2.5" />}
-      label="Action now"
+      label={gt`Action now`}
     />
   );
 }
 
 function BoardForceTarget({ status }: { readonly status: string }) {
+  const gt = useGT();
   return (
     <BoardDropChip
       dropId={`force:${status}`}
-      ariaLabel="Drop a card here to move it even though it has open children"
+      ariaLabel={gt`Drop a card here to move it even though it has open children`}
       icon={<TriangleAlertIcon className="size-2.5" />}
-      label="Force"
+      label={gt({ context: "drop target, moves a card even though it has open children" })`Force`}
     />
   );
 }
@@ -257,6 +260,7 @@ function BoardDispatchDialog({
   readonly onFlipStatus: () => void;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const [notes, setNotes] = useState("");
   const verb = mode === "doing" ? "do" : "read";
   return (
@@ -264,10 +268,12 @@ function BoardDispatchDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            Run /todo -{verb} {issue.id}?
+            <T>
+              Run /todo -<Var>{verb}</Var> <Var>{issue.id}</Var>?
+            </T>
           </DialogTitle>
           <DialogDescription>
-            Runs the full todo pipeline in its own session on this board's project.
+            <T>Runs the full todo pipeline in its own session on this board's project.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -278,23 +284,27 @@ function BoardDispatchDialog({
               </div>
             ) : null}
             <div className="text-xs text-muted-foreground">
-              Pipeline: {BOARD_PIPELINE_STEPS.join(" -> ")}
+              <T>
+                Pipeline: <Var>{BOARD_PIPELINE_STEPS.join(" -> ")}</Var>
+              </T>
             </div>
             {!hintDismissed ? (
               <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/40 p-2 text-3xs text-muted-foreground">
                 <span className="min-w-0 flex-1">
-                  Dropping a card on Read or Doing actions the ticket, not just its column. Use
-                  "Just flip status" to move it without running anything.
+                  <T>
+                    Dropping a card on Read or Doing actions the ticket, not just its column. Use
+                    "Just flip status" to move it without running anything.
+                  </T>
                 </span>
                 <Button size="compact" variant="ghost-muted" onClick={onDismissHint}>
-                  Don't show this hint again
+                  <T>Don't show this hint again</T>
                 </Button>
               </div>
             ) : null}
             <Textarea
               size="sm"
-              placeholder="Extra direction for the agent (optional)"
-              aria-label="Dispatch notes"
+              placeholder={gt`Extra direction for the agent (optional)`}
+              aria-label={gt`Dispatch notes`}
               value={notes}
               onChange={(event) => setNotes(event.currentTarget.value)}
             />
@@ -302,13 +312,13 @@ function BoardDispatchDialog({
         </DialogPanel>
         <DialogFooter>
           <Button size="compact" variant="ghost-muted" onClick={onClose}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button size="compact" variant="outline" onClick={onFlipStatus}>
-            Just flip status
+            <T>Just flip status</T>
           </Button>
           <Button size="compact" onClick={() => onConfirm(notes.trim().length > 0 ? notes : null)}>
-            Run now
+            <T>Run now</T>
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -333,13 +343,14 @@ function BoardProjectPicker({
   readonly value: string | null;
   readonly onChange: (projectId: string) => void;
 }) {
+  const gt = useGT();
   const labelById = new Map(options.map((option) => [option.id, option.label] as const));
   return (
     <Select value={value} onValueChange={(next) => next !== null && onChange(next)}>
-      <SelectTrigger size="sm" aria-label="Project for the new task">
+      <SelectTrigger size="sm" aria-label={gt`Project for the new task`}>
         <SelectValue>
           {(selected: string | null) =>
-            selected === null ? "Choose a project" : (labelById.get(selected) ?? selected)
+            selected === null ? gt`Choose a project` : (labelById.get(selected) ?? selected)
           }
         </SelectValue>
       </SelectTrigger>
@@ -375,6 +386,7 @@ function BoardAddTaskDialog({
   readonly onConfirm: (submission: BoardAddTaskSubmission) => Promise<BoardDispatchResult>;
   readonly onClose: () => void;
 }) {
+  const gt = useGT();
   const [idea, setIdea] = useState("");
   const [threadId] = useState(newThreadId);
   const lastAttempt = useRef<BoardAddAttempt<CommandId, MessageId> | null>(null);
@@ -419,9 +431,11 @@ function BoardAddTaskDialog({
     <Dialog open onOpenChange={(open) => (open || dismissBlocked ? undefined : onClose())}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Add a task</DialogTitle>
+          <DialogTitle>
+            <T>Add a task</T>
+          </DialogTitle>
           <DialogDescription>
-            Dispatches an agent to compose and record the ticket on this board.
+            <T>Dispatches an agent to compose and record the ticket on this board.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -429,8 +443,8 @@ function BoardAddTaskDialog({
             <Textarea
               size="sm"
               autoFocus
-              placeholder="Describe the task in a sentence or two"
-              aria-label="New task idea"
+              placeholder={gt`Describe the task in a sentence or two`}
+              aria-label={gt`New task idea`}
               value={idea}
               onChange={(event) => setIdea(event.currentTarget.value)}
             />
@@ -450,10 +464,10 @@ function BoardAddTaskDialog({
         </DialogPanel>
         <DialogFooter>
           <Button size="compact" variant="ghost-muted" disabled={dismissBlocked} onClick={onClose}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button size="compact" disabled={submitDisabled} onClick={() => void submit()}>
-            Dispatch
+            <T context="button that dispatches the new task to an agent">Dispatch</T>
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -531,9 +545,11 @@ function BoardFilterChip({
 function BoardFilteredEmpty({ onClearFilters }: { readonly onClearFilters: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-4">
-      <p className="text-xs text-muted-foreground">No issues match the active filters.</p>
+      <p className="text-xs text-muted-foreground">
+        <T>No issues match the active filters.</T>
+      </p>
       <Button size="compact" variant="outline" onClick={onClearFilters}>
-        Clear filters
+        <T>Clear filters</T>
       </Button>
     </div>
   );
@@ -547,6 +563,8 @@ export function BoardView({
   onOpenInPanel,
   className,
 }: BoardViewProps) {
+  const gt = useGT();
+  const m = useMessages();
   const snapshotAtom = todoBoardSubscribe({ environmentId, input: { cwd } });
   const snapshotQuery = useEnvironmentQuery(snapshotAtom);
   const snapshotResult = useAtomValue(snapshotAtom);
@@ -653,11 +671,11 @@ export function BoardView({
     const rollupFailure = squashAtomCommandFailure(rollupResult);
     toastManager.add({
       type: "error",
-      title: `Moved ${issue.id} but the rollup failed`,
+      title: gt`Moved ${{ id: issue.id }} but the rollup failed`,
       description:
         rollupFailure instanceof Error && rollupFailure.message.length > 0
           ? rollupFailure.message
-          : "The board rejected the rollup.",
+          : gt`The board rejected the rollup.`,
     });
   };
 
@@ -675,11 +693,11 @@ export function BoardView({
     const failure = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: `Could not add the comment to ${issue.id}`,
+      title: gt`Could not add the comment to ${{ id: issue.id }}`,
       description:
         failure instanceof Error && failure.message.length > 0
           ? failure.message
-          : "The board rejected the comment.",
+          : gt`The board rejected the comment.`,
     });
     return false;
   };
@@ -693,11 +711,13 @@ export function BoardView({
     const failure = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: `Could not ${remove ? "remove" : "add"} the tag on ${issue.id}`,
+      title: remove
+        ? gt`Could not remove the tag on ${{ id: issue.id }}`
+        : gt`Could not add the tag on ${{ id: issue.id }}`,
       description:
         failure instanceof Error && failure.message.length > 0
           ? failure.message
-          : "The board rejected the tag change.",
+          : gt`The board rejected the tag change.`,
     });
   };
 
@@ -724,16 +744,16 @@ export function BoardView({
     const offerForce = force === undefined && isOpenChildrenRefusal(failure);
     const toastId = toastManager.add({
       type: "error",
-      title: `Could not move ${shortBoardId(issue.id)} to ${status}`,
+      title: gt`Could not move ${{ shortId: shortBoardId(issue.id) }} to ${{ status }}`,
       description:
         failure instanceof Error && failure.message.length > 0
           ? composeBoardRefusalDescription(failure.message)
-          : "The board rejected the change.",
+          : gt`The board rejected the change.`,
       ...(offerForce
         ? {
             timeout: 0,
             actionProps: {
-              children: "Cancel anyway",
+              children: gt`Cancel anyway`,
               onClick: () => {
                 toastManager.close(toastId);
                 void applyStatus(issue, status, true);
@@ -863,11 +883,11 @@ export function BoardView({
       const failure = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: `Dispatched ${issueId} but the diff association was not recorded`,
+        title: gt`Dispatched ${{ issueId }} but the diff association was not recorded`,
         description:
           failure instanceof Error && failure.message.length > 0
             ? failure.message
-            : "The board rejected the comment.",
+            : gt`The board rejected the comment.`,
       });
     })();
   };
@@ -886,7 +906,8 @@ export function BoardView({
       chosenProjectId: null,
       recordAssociation: () => recordDispatchAssociation(issue.id, threadId, mode),
     });
-    if (result.status === "failed") toastManager.add(boardDispatchFailureToast(issue.id, result));
+    if (result.status === "failed")
+      toastManager.add(boardDispatchFailureToast(issue.id, result, m));
   };
 
   const dispatchNewTask = async ({
@@ -926,8 +947,8 @@ export function BoardView({
     if (!shellsById.has(association.threadId)) {
       toastManager.add({
         type: "error",
-        title: `The thread recorded for ${issue.id} is gone`,
-        description: "It was deleted, so its diff is no longer reachable.",
+        title: gt`The thread recorded for ${{ id: issue.id }} is gone`,
+        description: gt`It was deleted, so its diff is no longer reachable.`,
       });
       return;
     }
@@ -973,6 +994,8 @@ export function BoardView({
   const dndSensors = useBoardDragSensors();
 
   const showMissing = boardLoadState === "unavailable";
+  const viewOption = BOARD_VIEW_OPTIONS.find((option) => option.value === uiState.view);
+  const sortLabel = BOARD_SORT_LABELS.get(uiState.sort);
 
   const issueDetail: BoardSplitDetail | null =
     selectedIssue === null
@@ -1017,7 +1040,9 @@ export function BoardView({
       <div className="flex shrink-0 items-center gap-2 border-b border-border/50 px-3 py-2">
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-medium">
-            {model !== null && model.repoName.length > 0 ? model.repoName : "Board"}
+            {model !== null && model.repoName.length > 0
+              ? model.repoName
+              : gt({ context: "title of the board view" })`Board`}
           </div>
           {resolvedRoot !== null ? (
             <div className="truncate font-mono text-3xs text-muted-foreground/60">
@@ -1029,31 +1054,35 @@ export function BoardView({
           <>
             <BoardMenuControl
               label={
-                BOARD_VIEW_OPTIONS.find((option) => option.value === uiState.view)?.label ??
-                "Columns"
+                viewOption === undefined
+                  ? gt({ context: "board layout, tickets in status columns" })`Columns`
+                  : m(viewOption.label)
               }
               icon={<NetworkIcon className="size-3.5" />}
               value={uiState.view}
-              options={BOARD_VIEW_OPTIONS}
+              options={BOARD_VIEW_OPTIONS.map((option) => ({
+                value: option.value,
+                label: m(option.label),
+              }))}
               onChange={(next) => updateUiState({ view: next as BoardViewKind })}
             />
             <BoardMenuControl
-              label={uiState.tag ?? "All tags"}
+              label={uiState.tag ?? gt`All tags`}
               icon={<TagIcon className="size-3.5" />}
               value={uiState.tag ?? BOARD_TAG_ALL}
               options={[
-                { value: BOARD_TAG_ALL, label: "All tags" },
+                { value: BOARD_TAG_ALL, label: gt`All tags` },
                 ...model.tags.map((tag) => ({ value: tag, label: tag })),
               ]}
               onChange={(next) => updateUiState({ tag: next === BOARD_TAG_ALL ? null : next })}
             />
             <BoardMenuControl
-              label={BOARD_SORT_LABELS.get(uiState.sort) ?? "Sort"}
+              label={sortLabel === undefined ? gt`Sort` : m(sortLabel)}
               icon={<ArrowDownUpIcon className="size-3.5" />}
               value={uiState.sort}
               options={BOARD_SORT_OPTIONS.map((option) => ({
                 value: option.value,
-                label: option.label,
+                label: m(option.label),
               }))}
               onChange={(next) => updateUiState({ sort: next as BoardSortOrder })}
             />
@@ -1064,20 +1093,22 @@ export function BoardView({
                     <Button
                       size="icon-sm"
                       variant="ghost-muted"
-                      aria-label="Add a task"
+                      aria-label={gt`Add a task`}
                       onClick={() => setAddTaskOpen(true)}
                     >
                       <PlusIcon className="size-4" />
                     </Button>
                   }
                 />
-                <TooltipPopup side="top">Add task</TooltipPopup>
+                <TooltipPopup side="top">
+                  <T>Add task</T>
+                </TooltipPopup>
               </Tooltip>
             )}
             {newTaskProgress !== null ? (
               <span className="flex items-center gap-1 text-3xs text-primary">
                 <Spinner className="size-3" />
-                {newTaskProgress === "starting" ? "dispatching" : "agent running"}
+                {newTaskProgress === "starting" ? gt`dispatching` : gt`agent running`}
               </span>
             ) : null}
             {snapshotQuery.data === null ? null : (
@@ -1096,14 +1127,16 @@ export function BoardView({
                 <Button
                   size="icon-sm"
                   variant="ghost-muted"
-                  aria-label="Open the board as a full page"
+                  aria-label={gt`Open the board as a full page`}
                   onClick={onOpenFullPage}
                 >
                   <Maximize2Icon className="size-4" />
                 </Button>
               }
             />
-            <TooltipPopup side="top">Open full page</TooltipPopup>
+            <TooltipPopup side="top">
+              <T>Open full page</T>
+            </TooltipPopup>
           </Tooltip>
         ) : null}
         {onOpenInPanel ? (
@@ -1113,14 +1146,16 @@ export function BoardView({
                 <Button
                   size="icon-sm"
                   variant="ghost-muted"
-                  aria-label="Open the board in the side panel"
+                  aria-label={gt`Open the board in the side panel`}
                   onClick={onOpenInPanel}
                 >
                   <Minimize2Icon className="size-4" />
                 </Button>
               }
             />
-            <TooltipPopup side="top">Open in side panel</TooltipPopup>
+            <TooltipPopup side="top">
+              <T>Open in side panel</T>
+            </TooltipPopup>
           </Tooltip>
         ) : null}
       </div>
@@ -1130,8 +1165,8 @@ export function BoardView({
             <Input
               size="compact"
               className="max-w-64 flex-1"
-              placeholder="Filter by tag or short id"
-              aria-label="Filter issues by text"
+              placeholder={gt`Filter by tag or short id`}
+              aria-label={gt`Filter issues by text`}
               value={uiState.query}
               onChange={(event) => updateUiState({ query: event.currentTarget.value })}
             />
@@ -1139,11 +1174,11 @@ export function BoardView({
               <Button
                 size="compact"
                 variant="ghost-muted"
-                aria-label="Clear all board filters"
+                aria-label={gt`Clear all board filters`}
                 onClick={clearFilters}
               >
                 <XIcon className="size-3.5" />
-                Clear
+                <T context="button that clears all board filters">Clear</T>
               </Button>
             ) : null}
           </div>
@@ -1179,7 +1214,9 @@ export function BoardView({
       ) : null}
       {showMissing ? (
         <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-          <p className="text-xs text-muted-foreground">No .todo board resolves here.</p>
+          <p className="text-xs text-muted-foreground">
+            <T>No .todo board resolves here.</T>
+          </p>
         </div>
       ) : uiState.view === "archive" ? (
         <ArchiveView
@@ -1193,7 +1230,9 @@ export function BoardView({
         />
       ) : model === null ? (
         <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-          <p className="text-xs text-muted-foreground">{"Loading board\u2026"}</p>
+          <p className="text-xs text-muted-foreground">
+            <T>Loading board…</T>
+          </p>
         </div>
       ) : (
         <BoardSplitLayout

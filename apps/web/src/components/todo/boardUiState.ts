@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
+import { msg, type Msg } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -14,10 +15,10 @@ export type BoardDrawerMode = "normal" | "full";
 
 export const BOARD_VIEW_OPTIONS: ReadonlyArray<{
   readonly value: BoardViewKind;
-  readonly label: string;
+  readonly label: string | Msg;
 }> = [
-  { value: "columns", label: "Columns" },
-  { value: "archive", label: "Archive" },
+  { value: "columns", label: msg({ context: "board layout, tickets in status columns" })`Columns` },
+  { value: "archive", label: msg({ context: "board layout, archived tickets" })`Archive` },
 ];
 
 const DEFAULT_BOARD_VIEW: BoardViewKind = "columns";
