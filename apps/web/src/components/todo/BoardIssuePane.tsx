@@ -284,7 +284,7 @@ export function BoardIssuePane({
                 aria-label={gt`Mark ${{ id: issue.id }} cancelled`}
                 onClick={() => onStatusChange(issue, "cancelled")}
               >
-                <T context="button that marks the ticket cancelled">Cancel</T>
+                <T context="button that marks the ticket cancelled">Cancel ticket</T>
               </Button>
             </div>
           </div>
