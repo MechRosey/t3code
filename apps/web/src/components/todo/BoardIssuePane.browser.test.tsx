@@ -40,10 +40,12 @@ async function renderPane(options: {
   readonly containerWidth: number;
   readonly drawerMode: BoardDrawerMode;
   readonly withMap?: boolean;
+  readonly status?: string;
+  readonly onStatusChange?: (issue: TodoIssue, status: string) => void;
   readonly onClose: () => void;
   readonly onDrawerModeChange: (mode: BoardDrawerMode) => void;
 }) {
-  const selected = issue();
+  const selected = { ...issue(), status: options.status ?? "backlog" };
   const container = document.createElement("div");
   container.style.width = `${options.containerWidth}px`;
   return render(
@@ -65,7 +67,7 @@ async function renderPane(options: {
             issues={options.withMap === true ? [selected] : null}
             onFocusIssue={() => {}}
             onDrawerModeChange={options.onDrawerModeChange}
-            onStatusChange={() => {}}
+            onStatusChange={options.onStatusChange ?? (() => {})}
             onDispatch={() => {}}
             onComment={async () => true}
             onTagAdd={() => {}}
@@ -178,5 +180,57 @@ describe("BoardIssuePane", () => {
 
     expect(mapWidth(wide.container)).toBeGreaterThan(BASE_MAP_WIDTH);
     expect(mapWidth(narrow.container)).toBe(BASE_MAP_WIDTH);
+  });
+
+  it("BoardIssuePane_DoneAndCancelButtons_RequestThatStatusAndDisableInTheirOwnStatus", async () => {
+    const onStatusChange = vi.fn();
+    await using open = await renderPane({
+      containerWidth: WIDE_CONTAINER,
+      drawerMode: "normal",
+      onStatusChange,
+      onClose: () => {},
+      onDrawerModeChange: () => {},
+    });
+    await using done = await renderPane({
+      containerWidth: WIDE_CONTAINER,
+      drawerMode: "normal",
+      status: "done",
+      onClose: () => {},
+      onDrawerModeChange: () => {},
+    });
+    await using cancelled = await renderPane({
+      containerWidth: WIDE_CONTAINER,
+      drawerMode: "normal",
+      status: "cancelled",
+      onClose: () => {},
+      onDrawerModeChange: () => {},
+    });
+
+    const markDone = buttonsLabelled(open.container, "Mark abc12-pane-issue done");
+    const markCancelled = buttonsLabelled(open.container, "Mark abc12-pane-issue cancelled");
+    expect(markDone).toHaveLength(1);
+    expect(markCancelled).toHaveLength(1);
+    await click(markDone[0]!);
+    expect(onStatusChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "backlog" }),
+      "done",
+    );
+    await click(markCancelled[0]!);
+    expect(onStatusChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "backlog" }),
+      "cancelled",
+    );
+    expect(onStatusChange).toHaveBeenCalledTimes(2);
+
+    expect(buttonsLabelled(done.container, "Mark abc12-pane-issue done")[0]!.disabled).toBe(true);
+    expect(buttonsLabelled(done.container, "Mark abc12-pane-issue cancelled")[0]!.disabled).toBe(
+      false,
+    );
+    expect(buttonsLabelled(cancelled.container, "Mark abc12-pane-issue done")[0]!.disabled).toBe(
+      false,
+    );
+    expect(
+      buttonsLabelled(cancelled.container, "Mark abc12-pane-issue cancelled")[0]!.disabled,
+    ).toBe(true);
   });
 });
