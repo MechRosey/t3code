@@ -267,6 +267,26 @@ export function BoardIssuePane({
                 </div>
               </MenuPopup>
             </Menu>
+            <div className="ms-auto flex items-center gap-2">
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={issue.status === "done"}
+                aria-label={gt`Mark ${{ id: issue.id }} done`}
+                onClick={() => onStatusChange(issue, "done")}
+              >
+                <T context="button that marks the ticket done">Done</T>
+              </Button>
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={issue.status === "cancelled"}
+                aria-label={gt`Mark ${{ id: issue.id }} cancelled`}
+                onClick={() => onStatusChange(issue, "cancelled")}
+              >
+                <T context="button that marks the ticket cancelled">Cancel</T>
+              </Button>
+            </div>
           </div>
           {issue.body.trim().length > 0 ? <BoardMarkdown body={issue.body} /> : null}
           <div className="flex flex-col gap-2">
