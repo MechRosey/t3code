@@ -40,7 +40,6 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
-import { UsageSparkline } from "./UsageSparkline";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -635,7 +634,6 @@ function PoolBar({
           ) : null,
         )}
       </div>
-      <UsageSparkline pool={pool} color={color} now={now} />
     </div>
   );
 }
