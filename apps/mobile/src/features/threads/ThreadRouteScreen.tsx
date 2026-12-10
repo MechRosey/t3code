@@ -1573,7 +1573,6 @@ function ThreadRouteContent(
         canStopThread={stopTarget !== null}
         queuedRunEdit={composer.queuedRunEdit}
         composerDraftKey={composer.composerDraftKey}
-        promptHistoryMessages={composer.promptHistoryMessages}
         followUpBehavior={composer.followUpBehavior}
         canSteerActiveTurn={composer.canSteerActiveTurn}
         isSavingQueuedEdit={composer.isSavingQueuedEdit}

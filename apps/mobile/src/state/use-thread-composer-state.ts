@@ -27,7 +27,7 @@ import {
   deriveThreadRuntime,
   threadRuntimeHasInterruptibleRun,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   CommandId,
@@ -49,7 +49,6 @@ import {
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import type { UpgradedLegacyContext } from "@t3tools/shared/composerContextLegacy";
-import { mergeComposerPromptHistoryMessages } from "../features/threads/composerPromptHistorySource";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { trimMessageText } from "@t3tools/shared/model";
 import {
@@ -307,21 +306,6 @@ export function useThreadComposerState(input: {
       messages: selectedThreadMessages,
     });
   }, [acknowledgedMessages, selectedThreadKey, selectedThreadSequence, selectedThreadMessages]);
-  const promptHistoryMessages = useMemo(
-    () =>
-      mergeComposerPromptHistoryMessages({
-        messages: (selectedThreadMessages ?? []).map((message) => ({
-          id: message.id,
-          role: message.role,
-          text: message.text,
-        })),
-        queuedMessages: selectedThreadQueuedMessages.map((message) => ({
-          messageId: message.messageId,
-          text: message.text,
-        })),
-      }),
-    [selectedThreadMessages, selectedThreadQueuedMessages],
-  );
   // A thread whose creation has not delivered its turn yet: the prompt only
   // exists in the outbox, so it is appended to whatever the server has. The
   // detail is usually present but empty during a worktree checkout, so this
@@ -1087,7 +1071,6 @@ export function useThreadComposerState(input: {
     selectedThreadDetailBehindShell,
     selectedThreadQueueCount,
     selectedThreadQueuedMessages,
-    promptHistoryMessages,
     dispatchingQueuedMessageId,
     activeWorkStartedAt,
     runlessWorkActive,

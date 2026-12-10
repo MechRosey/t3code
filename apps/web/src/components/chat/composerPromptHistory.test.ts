@@ -6,7 +6,7 @@ import {
   recallableComposerPrompt,
   stepComposerPromptHistory,
   type ComposerPromptHistoryPosition,
-} from "./composerPromptHistory.ts";
+} from "./composerPromptHistory";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },
@@ -33,18 +33,6 @@ describe("recallableComposerPrompt", () => {
 });
 
 describe("buildComposerPromptHistoryEntries", () => {
-  it("gives a recalled message the trailing space its token collector asks for", () => {
-    const collectTokensAfterSpace = (value: string) =>
-      value.endsWith(" ") ? [{ end: value.length - 1 }] : [];
-
-    const [entry] = buildComposerPromptHistoryEntries(
-      [{ id: "m1", role: "user", text: "Check @README.md" }],
-      collectTokensAfterSpace,
-    );
-
-    expect(entry?.prompt).toBe("Check @README.md ");
-  });
-
   it("skips messages sent by automations, agents, and T3 Code", () => {
     const typed = buildComposerPromptHistoryEntries([
       { id: "m1", role: "user", text: "typed" },

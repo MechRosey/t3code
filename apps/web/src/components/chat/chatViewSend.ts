@@ -48,8 +48,7 @@ import {
   waitForRevertedMessage,
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
-import { recallComposerMessage } from "@t3tools/client-runtime/composer-prompt-history";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { recallComposerMessage } from "./composerPromptHistory";
 import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 
@@ -294,11 +293,7 @@ export async function rewindToMessage(input: {
       }),
     );
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(
-      message,
-      attachmentChips,
-      collectComposerPromptInlineTokens,
-    );
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt

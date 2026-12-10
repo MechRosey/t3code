@@ -57,7 +57,6 @@ import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import { writeStoredBoardOpenStyle } from "./todo/boardPanelSwitch";
-import { collectComposerPromptInlineTokens } from "../composer-editor-mentions";
 import {
   filterNonRolledBackSubagentShells,
   hasAnyThreadSubagents,
@@ -345,7 +344,7 @@ import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
-} from "@t3tools/client-runtime/composer-prompt-history";
+} from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
@@ -554,7 +553,6 @@ function createPromptHistoryReader(input: {
             ? [entry.message]
             : [],
         ),
-        collectComposerPromptInlineTokens,
       ),
       earlier:
         threadRef && cursor !== null

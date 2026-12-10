@@ -81,7 +81,6 @@ import { fileRoutePathSegments } from "../files/filePath";
 import {
   ComposerActionButton,
   ComposerInlineControl,
-  ComposerToolbarButton,
   ComposerToolbarRow,
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
@@ -114,8 +113,6 @@ import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
-import { useComposerPromptHistory } from "./use-composer-prompt-history";
-import type { ComposerPromptHistoryMessage } from "@t3tools/client-runtime/composer-prompt-history";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
@@ -140,13 +137,11 @@ import {
 export const COMPOSER_COLLAPSED_CHROME = 60;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
-const NO_PROMPT_HISTORY: ReadonlyArray<ComposerPromptHistoryMessage> = [];
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
   readonly canOperateThread: boolean;
-  readonly promptHistoryMessages?: ReadonlyArray<ComposerPromptHistoryMessage> | undefined;
   readonly placeholder: string;
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
@@ -517,24 +512,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     messages,
   );
   const contextImports = useAtomValue(composerContextImportsAtom);
-  const recallPromptFromHistory = (prompt: string) => {
-    props.onChangeDraftMessage(prompt);
-    composerMenu.onSelectionChange({ start: prompt.length, end: prompt.length });
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.setSelection({ start: prompt.length, end: prompt.length });
-    });
-  };
-  const promptHistory = useComposerPromptHistory({
-    ownerKey: composerDraftKey,
-    messages: props.promptHistoryMessages ?? NO_PROMPT_HISTORY,
-    draftMessage,
-    voiceBusy: voiceInput.isBusy,
-    freezesEditor: voiceInput.freezesEditor,
-    attachmentCount: draftAttachments.length,
-    hasContextImports: Boolean(contextImports[composerDraftKey]),
-    onRecall: recallPromptFromHistory,
-  });
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     props.sendBlockedReason ??
@@ -625,7 +602,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       return;
     }
     if (sent.value === null) return;
-    promptHistory.reset();
     if (isSkillReloadCommand(draftAtSend.text) && props.projectCwd) {
       void refreshProviders({
         environmentId: props.environmentId,
@@ -1088,20 +1064,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   compactEditor.isExpanded ? { flex: 1, justifyContent: "flex-end" } : undefined
                 }
               >
-                <ComposerToolbarButton
-                  accessibilityLabel={gt`Previous sent message`}
-                  icon="chevron.up"
-                  showChevron={false}
-                  disabled={!promptHistory.canRecallOlder}
-                  onPress={promptHistory.recallOlder}
-                />
-                <ComposerToolbarButton
-                  accessibilityLabel={gt`Next sent message`}
-                  icon="chevron.down"
-                  showChevron={false}
-                  disabled={!promptHistory.canRecallNewer}
-                  onPress={promptHistory.recallNewer}
-                />
                 <Animated.View
                   key={compactEditor.isExpanded ? "expanded" : "compact"}
                   className="min-w-0 shrink flex-row items-center"

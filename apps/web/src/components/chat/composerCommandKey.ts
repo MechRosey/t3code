@@ -10,7 +10,7 @@ import {
   type ComposerPromptHistoryMentions,
   type ComposerPromptHistoryPosition,
   stepComposerPromptHistory,
-} from "@t3tools/client-runtime/composer-prompt-history";
+} from "./composerPromptHistory";
 import {
   type ComposerSubmissionIntent,
   type ComposerTrigger,
