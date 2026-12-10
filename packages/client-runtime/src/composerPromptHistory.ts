@@ -9,9 +9,12 @@ import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
 import { Schema } from "effect";
 
 const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
+
+type CollectInlineTokens = Parameters<typeof restoreTrailingTokenSpace>[1];
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
 const REVIEW_COMMENT_BLOCK_PATTERN = /<review_comment\b[^>]*>[\s\S]*?<\/review_comment>/g;
@@ -158,11 +161,12 @@ export function recallableComposerPrompt(
 export function recallComposerMessage(
   message: Pick<ComposerPromptHistoryMessage, "text" | "context">,
   attachmentChips: ReadonlyMap<string, string> = new Map(),
+  collectInlineTokens?: CollectInlineTokens,
 ): Pick<ComposerPromptHistoryEntry, "prompt" | "mentions"> {
   const records = message.context?.records ?? [];
   const threadRecords = records.filter(isThreadContextRecord);
   const environmentRecords = records.filter(isEnvironmentContextRecord);
-  const prompt = replaceComposerContextReferences(
+  const recalledText = replaceComposerContextReferences(
     recallableComposerPrompt(
       message.text,
       new Set([
@@ -172,6 +176,9 @@ export function recallComposerMessage(
     ),
     (occurrence) => attachmentChips.get(occurrence.contextId) ?? occurrence.source,
   );
+  const prompt = collectInlineTokens
+    ? restoreTrailingTokenSpace(recalledText, collectInlineTokens)
+    : recalledText;
   // A record whose chip is gone from the text would put the chip back when written to the draft.
   const referenced = new Set<string>(
     collectComposerContextReferences(prompt).map((reference) => reference.contextId),
@@ -187,13 +194,14 @@ export function recallComposerMessage(
 
 export function buildComposerPromptHistoryEntries(
   messages: ReadonlyArray<ComposerPromptHistoryMessage>,
+  collectInlineTokens?: CollectInlineTokens,
 ): ComposerPromptHistoryEntry[] {
   const entries: ComposerPromptHistoryEntry[] = [];
   for (const message of messages) {
     if (message.role !== "user") continue;
     // Automations and other agents send user-role messages; recall only what the user typed.
     if (resolveUserMessagePresentation(message).attribution !== null) continue;
-    const { prompt, mentions } = recallComposerMessage(message);
+    const { prompt, mentions } = recallComposerMessage(message, undefined, collectInlineTokens);
     if (prompt.length === 0) continue;
     const entry = { id: message.id, prompt, mentions };
     const previous = entries[entries.length - 1];

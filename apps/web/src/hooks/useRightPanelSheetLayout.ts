@@ -3,10 +3,19 @@ import { useSyncExternalStore } from "react";
 import { shouldUseRightPanelSheetLayout } from "../rightPanelLayout";
 import { isElectron } from "~/env";
 
+// Element fullscreen grows the viewport to the screen. Switching layout then would remount
+// the panel, and removing the fullscreen element (e.g. a video) makes the browser exit fullscreen.
+let sheetLayoutBeforeFullscreen = false;
+
 function subscribe(callback: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
   window.addEventListener("resize", callback);
-  if (!isElectron) return () => window.removeEventListener("resize", callback);
+  document.addEventListener("fullscreenchange", callback);
+  if (!isElectron) {
+    return () => {
+      window.removeEventListener("resize", callback);
+      document.removeEventListener("fullscreenchange", callback);
+    };
+  }
   let resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
   const onResolutionChange = () => {
     resolution.removeEventListener("change", onResolutionChange);
@@ -17,29 +26,24 @@ function subscribe(callback: () => void): () => void {
   resolution.addEventListener("change", onResolutionChange);
   return () => {
     window.removeEventListener("resize", callback);
+    document.removeEventListener("fullscreenchange", callback);
     resolution.removeEventListener("change", onResolutionChange);
   };
 }
 
-function useViewportWidth(): number {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.innerWidth,
-    () => 1280,
+function getSnapshot(): boolean {
+  if (document.fullscreenElement) return sheetLayoutBeforeFullscreen;
+  sheetLayoutBeforeFullscreen = shouldUseRightPanelSheetLayout(
+    { viewportWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio },
+    isElectron,
   );
+  return sheetLayoutBeforeFullscreen;
 }
 
-function useDevicePixelRatio(): number {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.devicePixelRatio,
-    () => 1,
-  );
+function getServerSnapshot(): boolean {
+  return false;
 }
 
 export function useRightPanelSheetLayout(): boolean {
-  return shouldUseRightPanelSheetLayout(
-    { viewportWidth: useViewportWidth(), devicePixelRatio: useDevicePixelRatio() },
-    isElectron,
-  );
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

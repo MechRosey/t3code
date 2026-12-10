@@ -22,7 +22,7 @@ import {
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
 } from "../../lib/attachmentUploadQueue";
-import { findRevertCheckpoint } from "../../session-logic";
+import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
 import { randomUUID } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -49,6 +49,7 @@ import {
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "@t3tools/client-runtime/composer-prompt-history";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 
@@ -293,7 +294,11 @@ export async function rewindToMessage(input: {
       }),
     );
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(
+      message,
+      attachmentChips,
+      collectComposerPromptInlineTokens,
+    );
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt
