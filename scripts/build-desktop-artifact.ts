@@ -2934,7 +2934,7 @@ export function isDesktopPreviewVersion(version: string): boolean {
 }
 
 export const FORK_WINDOWS_PAYLOAD_FILE_ALLOWANCE = 26;
-export const FORK_WINDOWS_PAYLOAD_GROWTH_HEADROOM = 100;
+export const FORK_WINDOWS_PAYLOAD_GROWTH_HEADROOM = 220;
 
 export function isDesktopForkVersion(version: string): boolean {
   return /-fork\.\d+$/.test(version);
