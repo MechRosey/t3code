@@ -1,7 +1,7 @@
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const BOARD_DISPATCH_FAILURE_CODE = {
   inFlight: "in_flight",
@@ -74,7 +74,7 @@ export function createBoardDispatchFailure(
   code: BoardDispatchFailureCode,
   detail?: string | null,
   deliveryUnknown = false,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): BoardDispatchFailure {
   const message =
     code === BOARD_DISPATCH_FAILURE_CODE.startFailed && hasText(detail)
@@ -253,7 +253,7 @@ export function boardDispatchFailureLogFields(input: {
 export function boardDispatchFailureToast(
   subject: string,
   failure: BoardDispatchFailure,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): BoardDispatchToast {
   if (failure.code === BOARD_DISPATCH_FAILURE_CODE.inFlight) {
     return {

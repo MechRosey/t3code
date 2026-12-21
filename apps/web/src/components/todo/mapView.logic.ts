@@ -1,5 +1,5 @@
 import type { TodoIssue } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
 import {
   BOARD_STATUS_ORDER,
@@ -11,7 +11,7 @@ import {
   type BoardQuestionBadge,
 } from "@t3tools/client-runtime/state/todo-board-view";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type FocusZone = "parent" | "siblings" | "children" | "blockedBy" | "blocking";
 
@@ -551,7 +551,7 @@ export function buildFocusGraph(
   issues: ReadonlyArray<TodoIssue>,
   centreId: string,
   availableWidth = BASE_AVAILABLE_WIDTH,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): FocusGraph {
   const centre = issues.find((issue) => issue.id === centreId);
   if (centre === undefined) return EMPTY_FOCUS_GRAPH;

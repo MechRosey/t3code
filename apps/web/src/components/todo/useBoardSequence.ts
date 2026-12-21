@@ -1,9 +1,8 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import { useRef, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { todoBoardSequence } from "../../state/todoBoard";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
@@ -57,6 +56,7 @@ export function useBoardSequence(
     }
     updateWrites((current) => failPendingWrite(current, token));
     const failure = squashAtomCommandFailure(result);
+    const m = await getMessages();
     toastManager.add({
       type: "error",
       title: m(msg("Could not update the sequence")),

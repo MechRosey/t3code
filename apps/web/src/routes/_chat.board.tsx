@@ -12,7 +12,7 @@ import {
   writeStoredBoardOpenStyle,
 } from "../components/todo/boardPanelSwitch";
 import { isElectron } from "../env";
-import { useProjects, useThreadShells } from "../state/entities";
+import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useRightPanelStore } from "../rightPanelStore";
 
 export interface BoardSearch {
@@ -39,7 +39,7 @@ function BoardRouteView() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const project =
     projects.find(
       (candidate) =>
