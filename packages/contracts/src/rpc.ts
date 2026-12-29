@@ -543,6 +543,7 @@ import {
   TodoBoardError,
   TodoBoardMutateInput,
   TodoBoardMutateResult,
+  TodoBoardOutline,
   TodoBoardReadInput,
   TodoBoardReadResult,
   TodoBoardRegenerateInput,
@@ -550,6 +551,8 @@ import {
   TodoBoardSequenceInput,
   TodoBoardSequenceResult,
   TodoBoardSubscribeInput,
+  TodoIssueBody,
+  TodoIssueBodySubscribeInput,
 } from "./todoBoard.ts";
 
 export const WS_METHODS = {
@@ -586,7 +589,8 @@ export const WS_METHODS = {
   todoBoardMutate: "todo.mutate",
   todoBoardSequence: "todo.sequence",
   todoBoardRegenerate: "todo.regenerate",
-  todoBoardSubscribe: "todo.subscribe",
+  todoBoardSubscribe: "todo.subscribeOutline",
+  todoIssueBodySubscribe: "todo.subscribeIssueBody",
   todoArchiveRead: "todo.archiveRead",
   mcpAppsCallTool: "mcpApps.callTool",
   mcpAppsToolInfo: "mcpApps.toolInfo",
@@ -1895,7 +1899,14 @@ const WsTodoBoardRegenerateRpc = Rpc.make(WS_METHODS.todoBoardRegenerate, {
 
 const WsTodoBoardSubscribeRpc = Rpc.make(WS_METHODS.todoBoardSubscribe, {
   payload: TodoBoardSubscribeInput,
-  success: TodoBoardReadResult,
+  success: TodoBoardOutline,
+  error: Schema.Union([TodoBoardError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsTodoIssueBodySubscribeRpc = Rpc.make(WS_METHODS.todoIssueBodySubscribe, {
+  payload: TodoIssueBodySubscribeInput,
+  success: TodoIssueBody,
   error: Schema.Union([TodoBoardError, EnvironmentAuthorizationError]),
   stream: true,
 });
@@ -3016,6 +3027,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsTodoBoardSequenceRpc,
   WsTodoBoardRegenerateRpc,
   WsTodoBoardSubscribeRpc,
+  WsTodoIssueBodySubscribeRpc,
   WsTodoArchiveReadRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,

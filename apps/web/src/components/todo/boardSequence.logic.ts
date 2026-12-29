@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts";
 import { joinSequenceEntry, sequenceEntryIds } from "@t3tools/shared/todoSequence";
 
 import { shortBoardId } from "./boardCopy.logic";
@@ -79,10 +79,13 @@ export const isSequenceChipDragId = (dragId: string) =>
 export const isSequenceDropId = (dropId: string) =>
   dropId === SEQUENCE_STRIP_DROP_ID || isSequenceChipDragId(dropId);
 
-const isSequenceCandidate = (issue: TodoIssue) =>
+const isSequenceCandidate = (issue: TodoBoardIssue) =>
   !issue.archived && !OUTSIDE_SEQUENCE_STATUSES.has(issue.status);
 
-const toChip = (issue: TodoIssue, matches: (issue: TodoIssue) => boolean): SequenceChip => ({
+const toChip = (
+  issue: TodoBoardIssue,
+  matches: (issue: TodoBoardIssue) => boolean,
+): SequenceChip => ({
   id: issue.id,
   shortId: shortBoardId(issue.id),
   title: issue.title,
@@ -91,9 +94,9 @@ const toChip = (issue: TodoIssue, matches: (issue: TodoIssue) => boolean): Seque
 });
 
 export function buildSequenceStrip(
-  issues: ReadonlyArray<TodoIssue>,
+  issues: ReadonlyArray<TodoBoardIssue>,
   sequence: ReadonlyArray<string>,
-  matches: (issue: TodoIssue) => boolean,
+  matches: (issue: TodoBoardIssue) => boolean,
 ): SequenceStrip {
   const issuesById = new Map(issues.map((issue) => [issue.id, issue] as const));
   const shown = new Set<string>();
@@ -194,14 +197,14 @@ interface SequenceDropInput {
   readonly overId: string;
   readonly sequence: ReadonlyArray<string>;
   readonly writable: boolean;
-  readonly issuesById: ReadonlyMap<string, TodoIssue>;
+  readonly issuesById: ReadonlyMap<string, TodoBoardIssue>;
   readonly draggedRect: DropRect | null;
   readonly overRect: DropRect | null;
 }
 
 function draggedSequenceId(
   activeId: string,
-  issuesById: ReadonlyMap<string, TodoIssue>,
+  issuesById: ReadonlyMap<string, TodoBoardIssue>,
 ): string | null {
   if (isSequenceChipDragId(activeId)) return activeId.slice(SEQUENCE_CHIP_DRAG_PREFIX.length);
   const cardId = boardCardIssueId(activeId);
@@ -235,7 +238,7 @@ export type BoardDragOutcome =
   | { readonly kind: "sequence"; readonly ids: ReadonlyArray<string> }
   | {
       readonly kind: "column";
-      readonly issue: TodoIssue;
+      readonly issue: TodoBoardIssue;
       readonly target: string;
       readonly speed: BoardDropSpeed;
     };

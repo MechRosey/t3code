@@ -145,6 +145,8 @@ export function BoardRouteScreen(props: BoardRouteScreenProps) {
           </View>
         ) : (
           <BoardSurface
+            environmentId={environmentId}
+            cwd={cwd}
             viewModel={viewModel}
             selectedCard={selectedCard}
             onSelect={setSelectedIssueId}
@@ -164,6 +166,8 @@ export function BoardRouteScreen(props: BoardRouteScreenProps) {
 }
 
 function BoardSurface(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
   readonly viewModel: BoardViewModel;
   readonly selectedCard: BoardCardViewModel | null;
   readonly onSelect: (issueId: string) => void;
@@ -193,6 +197,8 @@ function BoardSurface(props: {
       </ScrollView>
       {props.selectedCard !== null ? (
         <BoardDetail
+          environmentId={props.environmentId}
+          cwd={props.cwd}
           card={props.selectedCard}
           onClose={props.onDeselect}
           bottomInset={insets.bottom}
@@ -286,12 +292,22 @@ function BoardCard(props: {
 }
 
 function BoardDetail(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
   readonly card: BoardCardViewModel;
   readonly onClose: () => void;
   readonly bottomInset: number;
 }) {
   const gt = useGT();
-  const { card } = props;
+  const m = useMessages();
+  const { card, cwd, environmentId } = props;
+  const issueId = card.issue.id;
+  const bodyAtom = useMemo(
+    () => todoBoard.issueBody({ environmentId, input: { cwd, id: issueId } }),
+    [environmentId, cwd, issueId],
+  );
+  const bodyResult = useAtomValue(bodyAtom);
+  const body = bodyResult._tag === "Success" ? (bodyResult.value.body ?? "") : "";
   const tags = card.issue.tags.join(", ");
   const styles = useMarkdownPreviewStyles();
   const onLinkPress = useCallback((href: string) => {
@@ -334,9 +350,14 @@ function BoardDetail(props: {
             {gt`Blocked by: ${{ blocker: blocker.title }}`}
           </Text>
         ))}
-        {card.issue.body.length > 0 ? (
+        {bodyResult._tag === "Failure" ? (
+          <Text className="text-sm text-foreground-muted">
+            {boardFailureMessage(bodyResult.cause, m)}
+          </Text>
+        ) : null}
+        {body.length > 0 ? (
           <SelectableMarkdownText
-            markdown={card.issue.body}
+            markdown={body}
             textStyle={styles.nativeTextStyle}
             onLinkPress={onLinkPress}
           />

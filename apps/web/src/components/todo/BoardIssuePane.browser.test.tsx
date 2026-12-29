@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue, TodoIssue } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -41,7 +41,7 @@ async function renderPane(options: {
   readonly drawerMode: BoardDrawerMode;
   readonly withMap?: boolean;
   readonly status?: string;
-  readonly onStatusChange?: (issue: TodoIssue, status: string) => void;
+  readonly onStatusChange?: (issue: TodoBoardIssue, status: string) => void;
   readonly onClose: () => void;
   readonly onDrawerModeChange: (mode: BoardDrawerMode) => void;
 }) {
@@ -58,6 +58,8 @@ async function renderPane(options: {
         render: (splitMode) => (
           <BoardIssuePane
             issue={selected}
+            body={selected.body}
+            bodyError={null}
             splitMode={splitMode}
             drawerMode={options.drawerMode}
             statusOptions={["backlog", "read", "doing"]}

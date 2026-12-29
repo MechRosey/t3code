@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts";
 import { mSource, msg, type Msg } from "gt-react";
 
 import {
@@ -259,7 +259,7 @@ export interface FocusGraph {
 }
 
 interface CappedZone {
-  readonly shown: ReadonlyArray<TodoIssue>;
+  readonly shown: ReadonlyArray<TodoBoardIssue>;
   readonly hidden: number;
 }
 
@@ -281,15 +281,15 @@ const EMPTY_FOCUS_GRAPH: FocusGraph = {
 const compareStrings = (left: string, right: string): number =>
   left < right ? -1 : left > right ? 1 : 0;
 
-const statusRankOf = (issue: TodoIssue): number =>
+const statusRankOf = (issue: TodoBoardIssue): number =>
   STATUS_RANK.get(issue.status) ?? UNKNOWN_STATUS_RANK;
 
-const compareByStatusThenId = (left: TodoIssue, right: TodoIssue): number =>
+const compareByStatusThenId = (left: TodoBoardIssue, right: TodoBoardIssue): number =>
   statusRankOf(left) - statusRankOf(right) || compareStrings(left.id, right.id);
 
 function zoneOf(
-  candidate: TodoIssue,
-  centre: TodoIssue,
+  candidate: TodoBoardIssue,
+  centre: TodoBoardIssue,
   parentId: string | null,
 ): FocusZone | null {
   if (candidate.id === parentId) return "parent";
@@ -301,13 +301,13 @@ function zoneOf(
 }
 
 function partitionNeighbours(
-  issues: ReadonlyArray<TodoIssue>,
-  centre: TodoIssue,
+  issues: ReadonlyArray<TodoBoardIssue>,
+  centre: TodoBoardIssue,
   knownIds: ReadonlySet<string>,
-): Record<FocusZone, Array<TodoIssue>> {
+): Record<FocusZone, Array<TodoBoardIssue>> {
   const parentId =
     centre.parentId !== null && knownIds.has(centre.parentId) ? centre.parentId : null;
-  const zones: Record<FocusZone, Array<TodoIssue>> = {
+  const zones: Record<FocusZone, Array<TodoBoardIssue>> = {
     parent: [],
     siblings: [],
     children: [],
@@ -322,7 +322,7 @@ function partitionNeighbours(
   return zones;
 }
 
-function capZone(neighbours: ReadonlyArray<TodoIssue>, slots: number): CappedZone {
+function capZone(neighbours: ReadonlyArray<TodoBoardIssue>, slots: number): CappedZone {
   const ranked = [...neighbours].sort(compareByStatusThenId);
   const open = ranked.filter((issue) => !isClosedStatus(issue.status));
   const closed = ranked.filter((issue) => isClosedStatus(issue.status));
@@ -460,7 +460,7 @@ function labelsFor(
 }
 
 function toFocusNode(
-  issue: TodoIssue,
+  issue: TodoBoardIssue,
   openParentIds: ReadonlySet<string>,
   zone: FocusZone | null,
   rect: FocusRect,
@@ -519,7 +519,7 @@ function placeZone(
   };
 }
 
-function openParentIdsOf(issues: ReadonlyArray<TodoIssue>): Set<string> {
+function openParentIdsOf(issues: ReadonlyArray<TodoBoardIssue>): Set<string> {
   const ids = new Set<string>();
   for (const issue of issues) {
     if (issue.parentId !== null && !isClosedStatus(issue.status)) ids.add(issue.parentId);
@@ -548,7 +548,7 @@ function heightHolding(
 }
 
 export function buildFocusGraph(
-  issues: ReadonlyArray<TodoIssue>,
+  issues: ReadonlyArray<TodoBoardIssue>,
   centreId: string,
   availableWidth = BASE_AVAILABLE_WIDTH,
   resolve: MessageResolver = mSource,

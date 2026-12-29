@@ -1,8 +1,10 @@
 import {
   WS_METHODS,
   type TodoBoardMutateInput,
+  type TodoBoardOutline,
   type TodoBoardSequenceInput,
 } from "@t3tools/contracts";
+import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -12,6 +14,7 @@ import {
   createEnvironmentRpcSubscriptionAtomFamily,
   type AtomCommandConcurrency,
 } from "./runtime.ts";
+import { reuseUnchangedIssues } from "./todoBoardView.ts";
 
 export function createTodoBoardAtoms<R, E>(runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>) {
   return {
@@ -25,6 +28,18 @@ export function createTodoBoardAtoms<R, E>(runtime: Atom.AtomRuntime<Environment
       label: "environment-data:todo-board:subscribe",
       tag: WS_METHODS.todoBoardSubscribe,
       idleTtlMs: 5 * 60_000,
+      transform: Stream.mapAccum(
+        (): TodoBoardOutline | null => null,
+        (previous, next: TodoBoardOutline) => {
+          const outline = reuseUnchangedIssues(previous, next);
+          return [outline, [outline]] as const;
+        },
+      ),
+    }),
+    issueBody: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:todo-issue-body:subscribe",
+      tag: WS_METHODS.todoIssueBodySubscribe,
+      idleTtlMs: 30_000,
     }),
     archive: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:todo-archive:read",

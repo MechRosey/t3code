@@ -44,16 +44,37 @@ export const TodoIssue = Schema.Struct({
 });
 export type TodoIssue = typeof TodoIssue.Type;
 
-export const TodoBoardSnapshot = Schema.Struct({
+const { body: _body, sections: _sections, ...todoBoardIssueFields } = TodoIssue.fields;
+
+export const TodoBoardIssue = Schema.Struct({
+  ...todoBoardIssueFields,
+  sections: Schema.Struct({
+    ...TodoIssueSections.fields,
+    brief: Schema.Struct({ content: Schema.Boolean }),
+  }),
+});
+export type TodoBoardIssue = typeof TodoBoardIssue.Type;
+
+const todoBoardFields = {
   root: Schema.String,
   repoName: Schema.String,
-  issues: Schema.Array(TodoIssue),
   sequence: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>([])),
   ),
   epicSequences: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+};
+
+export const TodoBoardSnapshot = Schema.Struct({
+  ...todoBoardFields,
+  issues: Schema.Array(TodoIssue),
 });
 export type TodoBoardSnapshot = typeof TodoBoardSnapshot.Type;
+
+export const TodoBoardOutline = Schema.Struct({
+  ...todoBoardFields,
+  issues: Schema.Array(TodoBoardIssue),
+});
+export type TodoBoardOutline = typeof TodoBoardOutline.Type;
 
 export const TodoBoardReadInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
@@ -165,6 +186,17 @@ export const TodoBoardSubscribeInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
 });
 export type TodoBoardSubscribeInput = typeof TodoBoardSubscribeInput.Type;
+
+export const TodoIssueBodySubscribeInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  id: TrimmedNonEmptyString,
+});
+export type TodoIssueBodySubscribeInput = typeof TodoIssueBodySubscribeInput.Type;
+
+export const TodoIssueBody = Schema.Struct({
+  body: Schema.NullOr(Schema.String),
+});
+export type TodoIssueBody = typeof TodoIssueBody.Type;
 
 export const TodoArchiveGroup = Schema.Struct({
   dirName: Schema.String,

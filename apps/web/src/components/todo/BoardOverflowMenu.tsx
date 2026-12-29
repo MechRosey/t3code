@@ -2,7 +2,7 @@ import {
   TodoBoardError,
   type EnvironmentId,
   type TodoBoardRegenerateTarget,
-  type TodoIssue,
+  type TodoBoardIssue,
 } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
@@ -35,7 +35,7 @@ const isTodoBoardError = Schema.is(TodoBoardError);
 export interface BoardOverflowMenuProps {
   readonly environmentId: EnvironmentId;
   readonly cwd: string;
-  readonly issues: ReadonlyArray<TodoIssue>;
+  readonly issues: ReadonlyArray<TodoBoardIssue>;
 }
 
 export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowMenuProps) {
@@ -46,7 +46,7 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
   const eligibleSubtrees = boardArchiveEligibleSubtrees(issues);
   const sweepCandidates = boardArchiveSweepCandidates(issues);
 
-  const toastArchiveFailure = (issue: TodoIssue, failure: unknown) => {
+  const toastArchiveFailure = (issue: TodoBoardIssue, failure: unknown) => {
     toastManager.add({
       type: "error",
       title: gt`Could not archive ${{ id: issue.id }}`,
@@ -57,7 +57,7 @@ export function BoardOverflowMenu({ environmentId, cwd, issues }: BoardOverflowM
     });
   };
 
-  const archiveSubtree = async (issue: TodoIssue) => {
+  const archiveSubtree = async (issue: TodoBoardIssue) => {
     const result = await mutate({
       environmentId,
       input: { action: "archive", cwd, id: issue.id },

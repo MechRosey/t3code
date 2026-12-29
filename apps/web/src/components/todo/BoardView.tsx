@@ -8,7 +8,7 @@ import {
   type ServerProvider,
   type ThreadId,
   type TodoBoardOpenChildrenMode,
-  type TodoIssue,
+  type TodoBoardIssue,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -42,7 +42,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useEnvironmentQuery } from "../../state/query";
 import { useProjects } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
-import { todoBoardMutate, todoBoardSubscribe } from "../../state/todoBoard";
+import { todoBoardMutate, todoBoardSubscribe, todoIssueBody } from "../../state/todoBoard";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { cn } from "~/lib/utils";
@@ -252,6 +252,7 @@ function BoardForceTarget({ status }: { readonly status: string }) {
 
 function BoardDispatchDialog({
   issue,
+  body,
   mode,
   hintDismissed,
   onDismissHint,
@@ -259,7 +260,8 @@ function BoardDispatchDialog({
   onFlipStatus,
   onClose,
 }: {
-  readonly issue: TodoIssue;
+  readonly issue: TodoBoardIssue;
+  readonly body: string | null;
   readonly mode: BoardDropActionMode;
   readonly hintDismissed: boolean;
   readonly onDismissHint: () => void;
@@ -285,9 +287,9 @@ function BoardDispatchDialog({
         </DialogHeader>
         <DialogPanel>
           <div className="flex flex-col gap-3">
-            {issue.body.trim().length > 0 ? (
+            {body !== null && body.trim().length > 0 ? (
               <div className="max-h-40 overflow-y-auto text-xs whitespace-pre-wrap text-foreground/80">
-                {issue.body}
+                {body}
               </div>
             ) : null}
             <div className="text-xs text-muted-foreground">
@@ -562,6 +564,13 @@ function BoardFilteredEmpty({ onClearFilters }: { readonly onClearFilters: () =>
   );
 }
 
+function useIssueBody(environmentId: EnvironmentId, cwd: string, id: string | null) {
+  const query = useEnvironmentQuery(
+    id === null ? null : todoIssueBody({ environmentId, input: { cwd, id } }),
+  );
+  return { body: query.data?.body ?? null, error: query.error };
+}
+
 export function BoardView({
   environmentId,
   cwd,
@@ -583,11 +592,11 @@ export function BoardView({
   const [uiState, updateUiState] = useBoardUiState(resolvedRoot);
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [confirmDispatch, setConfirmDispatch] = useState<{
-    readonly issue: TodoIssue;
+    readonly issue: TodoBoardIssue;
     readonly mode: BoardDropActionMode;
   } | null>(null);
   const [openChildrenDialog, setOpenChildrenDialog] = useState<{
-    readonly issue: TodoIssue;
+    readonly issue: TodoBoardIssue;
     readonly prompt: OpenChildrenPrompt;
   } | null>(null);
   const [dispatchThreads, setDispatchThreads] = useState<Record<string, ThreadId>>({});
@@ -626,6 +635,8 @@ export function BoardView({
     (snapshotQuery.data?.issues ?? []).map((issue) => [issue.id, issue] as const),
   );
   const selectedIssue = selectedIssueId === null ? null : (issuesById.get(selectedIssueId) ?? null);
+  const selectedBody = useIssueBody(environmentId, cwd, selectedIssue?.id ?? null);
+  const dispatchBody = useIssueBody(environmentId, cwd, confirmDispatch?.issue.id ?? null);
   const sequenceStrip = buildSequenceStrip(
     snapshotQuery.data?.issues ?? [],
     boardSequence.sequence,
@@ -642,9 +653,9 @@ export function BoardView({
     (threadSnapshot?.threads ?? []).map((thread) => [thread.id, thread] as const),
   );
   const selectedIssueViewDiff = (() => {
-    if (selectedIssue === null) return null;
+    if (selectedIssue === null || selectedBody.body === null) return null;
     if (selectedIssue.status !== "done" && selectedIssue.status !== "cancelled") return null;
-    const association = resolveThreadAssociation(selectedIssue.body);
+    const association = resolveThreadAssociation(selectedBody.body);
     if (association === null) return null;
     return { threadMissing: !shellsById.has(association.threadId) };
   })();
@@ -671,7 +682,7 @@ export function BoardView({
   const clearFilters = () => updateUiState({ tag: null, tagSpec: "", query: "", epic: "" });
   const changeDrawerMode = (mode: BoardDrawerMode) => updateUiState({ drawerMode: mode });
 
-  const rollupAfterStatus = async (issue: TodoIssue, status: string) => {
+  const rollupAfterStatus = async (issue: TodoBoardIssue, status: string) => {
     const rollup = boardStatusRollup(issue, status);
     if (rollup === null) return;
     const rollupResult = await mutate({
@@ -690,12 +701,12 @@ export function BoardView({
     });
   };
 
-  const changeStatus = async (issue: TodoIssue, status: string) => {
+  const changeStatus = async (issue: TodoBoardIssue, status: string) => {
     if (issue.status === status) return;
     await applyStatus(issue, status);
   };
 
-  const addComment = async (issue: TodoIssue, text: string, by: string | undefined) => {
+  const addComment = async (issue: TodoBoardIssue, text: string, by: string | undefined) => {
     const result = await mutate({
       environmentId,
       input: { action: "comment", cwd, id: issue.id, text, by },
@@ -713,7 +724,7 @@ export function BoardView({
     return false;
   };
 
-  const mutateTag = async (issue: TodoIssue, tag: string, remove?: boolean) => {
+  const mutateTag = async (issue: TodoBoardIssue, tag: string, remove?: boolean) => {
     const result = await mutate({
       environmentId,
       input: { action: "tag", cwd, id: issue.id, tag, remove },
@@ -732,18 +743,18 @@ export function BoardView({
     });
   };
 
-  const addTag = (issue: TodoIssue, rawTag: string) => {
+  const addTag = (issue: TodoBoardIssue, rawTag: string) => {
     const prepared = normalizeTagInput(rawTag, issue.tags);
     if (prepared === null) return;
     void mutateTag(issue, prepared.tag);
   };
 
-  const removeTag = (issue: TodoIssue, tag: string) => {
+  const removeTag = (issue: TodoBoardIssue, tag: string) => {
     void mutateTag(issue, tag, true);
   };
 
   const applyStatus = async (
-    issue: TodoIssue,
+    issue: TodoBoardIssue,
     status: string,
     options: {
       readonly force?: true | undefined;
@@ -916,7 +927,7 @@ export function BoardView({
   };
 
   const dispatchBoardAction = async (
-    issue: TodoIssue,
+    issue: TodoBoardIssue,
     mode: BoardDropActionMode,
     notes: string | null,
   ) => {
@@ -964,8 +975,8 @@ export function BoardView({
     return result;
   };
 
-  const openRecordedDiff = (issue: TodoIssue) => {
-    const association = resolveThreadAssociation(issue.body);
+  const openRecordedDiff = (issue: TodoBoardIssue, body: string) => {
+    const association = resolveThreadAssociation(body);
     if (association === null) return;
     if (!shellsById.has(association.threadId)) {
       toastManager.add({
@@ -1028,6 +1039,8 @@ export function BoardView({
           render: (splitMode) => (
             <BoardIssuePane
               issue={selectedIssue}
+              body={selectedBody.body}
+              bodyError={selectedBody.error}
               splitMode={splitMode}
               drawerMode={uiState.drawerMode}
               statusOptions={statusOptions}
@@ -1042,7 +1055,7 @@ export function BoardView({
               onComment={addComment}
               onTagAdd={addTag}
               onTagRemove={removeTag}
-              onViewDiff={() => openRecordedDiff(selectedIssue)}
+              onViewDiff={() => openRecordedDiff(selectedIssue, selectedBody.body ?? "")}
               onClose={() => setSelectedIssueId(null)}
             />
           ),
@@ -1349,6 +1362,7 @@ export function BoardView({
       {confirmDispatch !== null ? (
         <BoardDispatchDialog
           issue={confirmDispatch.issue}
+          body={dispatchBody.body}
           mode={confirmDispatch.mode}
           hintDismissed={uiState.dropHintDismissed}
           onDismissHint={() => updateUiState({ dropHintDismissed: true })}

@@ -5,6 +5,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 const todoBoardAtoms = createTodoBoardAtoms(connectionAtomRuntime);
 
 export const todoBoardSubscribe = todoBoardAtoms.subscribe;
+export const todoIssueBody = todoBoardAtoms.issueBody;
 export const todoBoardMutate = todoBoardAtoms.mutate;
 export const todoBoardSequence = todoBoardAtoms.sequence;
 export const todoBoardRegenerate = todoBoardAtoms.regenerate;

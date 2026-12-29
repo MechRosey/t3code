@@ -2,7 +2,7 @@ import { DragOverlay, useDndContext, useDraggable, useSensor, useSensors } from 
 import { select, useGT } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts";
 import {
   capToSlots,
   cardHueStyle,
@@ -144,7 +144,7 @@ function RelationRow({
   );
 }
 
-export function CopyIssueIdButton({ issue }: { readonly issue: TodoIssue }) {
+export function CopyIssueIdButton({ issue }: { readonly issue: TodoBoardIssue }) {
   const gt = useGT();
   const shortId = shortBoardId(issue.id);
   const { copyToClipboard, isCopied } = useCopyToClipboard({

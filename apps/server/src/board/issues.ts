@@ -53,6 +53,22 @@ export const resolveLinkId = (ref: string, knownIds: readonly string[]): string 
   return ref;
 };
 
+export const makeLinkResolver = (knownIds: readonly string[]) => {
+  const resolved = new Map(knownIds.map((id) => [id, id] as const));
+  const loweredIds = knownIds.map((id) => id.toLowerCase());
+  return (ref: string): string => {
+    const known = resolved.get(ref);
+    if (known !== undefined) return known;
+    if (ref === "") return ref;
+    const lowerRef = ref.toLowerCase();
+    const first = loweredIds.findIndex((id) => id.startsWith(lowerRef));
+    const unique = first >= 0 && !loweredIds.some((id, i) => i > first && id.startsWith(lowerRef));
+    const id = unique ? (knownIds[first] ?? ref) : ref;
+    resolved.set(ref, id);
+    return id;
+  };
+};
+
 const normalizeBackslashes = (value: string): string => value.replace(/\//g, "\\");
 
 export const isArchivedPath = (boardRoot: string, candidatePath: string): boolean => {

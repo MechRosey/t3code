@@ -25,6 +25,7 @@ import {
   matchesIssueFreeText,
   matchesTagSpec,
   parseTagSpec,
+  reuseUnchangedIssues,
   sortBoardIssues,
   toggleEpicFilter,
   toggleTagSpecTerm,
@@ -1406,5 +1407,30 @@ describe("archive group filtering", () => {
       filterArchiveGroups(groups, none).map((entry) => entry.dirName),
       ["c", "b", "a"],
     );
+  });
+});
+
+describe("reuseUnchangedIssues", () => {
+  const board = (childTitle: string) =>
+    snapshot([
+      issue({ id: "aaaaa-parent", title: "Parent" }),
+      issue({ id: "bbbbb-child", title: childTitle, parentId: "aaaaa-parent" }),
+      issue({ id: "ccccc-other", title: "Other" }),
+    ]);
+
+  it("reuseUnchangedIssues_OneTicketRetitled_RebuildsOnlyItsCardAndItsRelatives", () => {
+    const before = reuseUnchangedIssues(null, board("Child"));
+    const after = reuseUnchangedIssues(before, board("Renamed"));
+
+    const cardsOf = (outline: typeof before) =>
+      buildBoardViewModel(outline, DEFAULT_BOARD_UI_STATE).columns.flatMap(({ cards }) => cards);
+    const previousCards = new Set(cardsOf(before));
+    const rebuilt = cardsOf(after).filter((card) => !previousCards.has(card));
+
+    assert.deepStrictEqual(rebuilt.map((card) => card.issue.id).sort(), [
+      "aaaaa-parent",
+      "bbbbb-child",
+    ]);
+    assert.strictEqual(after.issues[0], before.issues[0]);
   });
 });

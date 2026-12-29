@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts";
 import {
   boardStatusColourClass,
   boardStatusLabel,
@@ -43,7 +43,7 @@ function RelationMap({
   centreId,
   onFocusIssue,
 }: {
-  readonly issues: ReadonlyArray<TodoIssue>;
+  readonly issues: ReadonlyArray<TodoBoardIssue>;
   readonly centreId: string;
   readonly onFocusIssue: (issueId: string) => void;
 }) {
@@ -59,6 +59,8 @@ function RelationMap({
 
 export function BoardIssuePane({
   issue,
+  body,
+  bodyError,
   splitMode,
   drawerMode,
   statusOptions,
@@ -76,21 +78,27 @@ export function BoardIssuePane({
   onViewDiff,
   onClose,
 }: {
-  readonly issue: TodoIssue;
+  readonly issue: TodoBoardIssue;
+  readonly body: string | null;
+  readonly bodyError: string | null;
   readonly splitMode: BoardSplitMode;
   readonly drawerMode: BoardDrawerMode;
   readonly statusOptions: ReadonlyArray<string>;
   readonly boardTags: ReadonlyArray<string>;
   readonly dispatchInFlight: boolean;
   readonly viewDiff: { readonly threadMissing: boolean } | null;
-  readonly issues: ReadonlyArray<TodoIssue> | null;
+  readonly issues: ReadonlyArray<TodoBoardIssue> | null;
   readonly onFocusIssue: (issueId: string) => void;
   readonly onDrawerModeChange: (mode: BoardDrawerMode) => void;
-  readonly onStatusChange: (issue: TodoIssue, status: string) => void;
-  readonly onDispatch: (issue: TodoIssue, mode: BoardDropActionMode) => void;
-  readonly onComment: (issue: TodoIssue, text: string, by: string | undefined) => Promise<boolean>;
-  readonly onTagAdd: (issue: TodoIssue, tag: string) => void;
-  readonly onTagRemove: (issue: TodoIssue, tag: string) => void;
+  readonly onStatusChange: (issue: TodoBoardIssue, status: string) => void;
+  readonly onDispatch: (issue: TodoBoardIssue, mode: BoardDropActionMode) => void;
+  readonly onComment: (
+    issue: TodoBoardIssue,
+    text: string,
+    by: string | undefined,
+  ) => Promise<boolean>;
+  readonly onTagAdd: (issue: TodoBoardIssue, tag: string) => void;
+  readonly onTagRemove: (issue: TodoBoardIssue, tag: string) => void;
   readonly onViewDiff: () => void;
   readonly onClose: () => void;
 }) {
@@ -288,7 +296,12 @@ export function BoardIssuePane({
               </Button>
             </div>
           </div>
-          {issue.body.trim().length > 0 ? <BoardMarkdown body={issue.body} /> : null}
+          {bodyError !== null ? (
+            <p role="alert" className="text-xs text-destructive">
+              {bodyError}
+            </p>
+          ) : null}
+          {body !== null && body.trim().length > 0 ? <BoardMarkdown body={body} /> : null}
           <div className="flex flex-col gap-2">
             <Textarea
               size="sm"

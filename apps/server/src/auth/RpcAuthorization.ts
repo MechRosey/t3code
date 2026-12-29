@@ -211,6 +211,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.todoBoardSequence]: AuthOrchestrationOperateScope,
   [WS_METHODS.todoBoardRegenerate]: AuthOrchestrationOperateScope,
   [WS_METHODS.todoBoardSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.todoIssueBodySubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.todoArchiveRead]: AuthOrchestrationReadScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.filesystemBrowse]: AuthFilesystemReadScope,

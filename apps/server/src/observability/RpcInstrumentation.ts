@@ -220,6 +220,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.todoBoardSequence]: "workspace",
   [WS_METHODS.todoBoardRegenerate]: "workspace",
   [WS_METHODS.todoBoardSubscribe]: "workspace",
+  [WS_METHODS.todoIssueBodySubscribe]: "workspace",
   [WS_METHODS.todoArchiveRead]: "workspace",
   [WS_METHODS.projectsEnsureScratch]: "orchestration",
   [WS_METHODS.projectsCreateNew]: "orchestration",

@@ -13,7 +13,11 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as TodoBoard from "./TodoBoard.ts";
-import { TodoBoardReadResult, type TodoBoardSnapshot } from "@t3tools/contracts";
+import {
+  type TodoBoardOutline,
+  TodoBoardReadResult,
+  type TodoBoardSnapshot,
+} from "@t3tools/contracts";
 import { serializeIssue, type BoardIssue } from "./frontmatter.ts";
 import { ensureUnchanged } from "./issues.ts";
 import { installBoard, readFixture } from "./fixtures.ts";
@@ -1197,5 +1201,33 @@ describe("board watching", () => {
         const third = yield* Queue.take(seen);
         expect(third.sequence).toEqual(["762b5-comment-target"]);
       }).pipe(Effect.timeout("30 seconds"), Effect.scoped, Effect.provide(TestLayer)),
+  );
+
+  it.live("streams an outline without bodies, and one ticket's body only when it changes", () =>
+    Effect.gen(function* () {
+      const { cwd } = yield* installBoard("board-before");
+      const board = yield* TodoBoard.TodoBoard;
+      const outlines = yield* Queue.unbounded<TodoBoardOutline>();
+      const bodies = yield* Queue.unbounded<string | null>();
+      yield* Stream.runForEach(board.streamOutline({ cwd }), (outline) =>
+        Queue.offer(outlines, outline),
+      ).pipe(Effect.forkScoped);
+      const first = yield* Queue.take(outlines);
+      expect(first.issues).toHaveLength(16);
+      expect(first.issues.filter((issue) => "body" in issue)).toEqual([]);
+      yield* Stream.runForEach(
+        board.streamIssueBody({ cwd, id: "762b5-comment-target" }),
+        ({ body }) => Queue.offer(bodies, body),
+      ).pipe(Effect.forkScoped);
+      expect(yield* Queue.take(bodies)).not.toContain("own comment");
+
+      yield* board.mutate({ action: "comment", cwd, id: "55041", text: "other comment" });
+      yield* Queue.take(outlines);
+      yield* board.mutate({ action: "comment", cwd, id: "762b5", text: "own comment" });
+
+      const next = yield* Queue.take(bodies);
+      expect(next).toContain("own comment");
+      expect(next).not.toContain("other comment");
+    }).pipe(Effect.timeout("30 seconds"), Effect.scoped, Effect.provide(TestLayer)),
   );
 });

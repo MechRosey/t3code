@@ -1,6 +1,6 @@
-import type { TodoBoardOpenChildrenMode, TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardOpenChildrenMode, TodoBoardIssue } from "@t3tools/contracts";
 
-type BoardIssueRef = Pick<TodoIssue, "id" | "title" | "status" | "parentId">;
+type BoardIssueRef = Pick<TodoBoardIssue, "id" | "title" | "status" | "parentId">;
 
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(["done", "cancelled"]);
 
@@ -8,7 +8,7 @@ export interface OpenChildrenPrompt {
   readonly issueId: string;
   readonly status: string;
   readonly parentId: string | null;
-  readonly children: ReadonlyArray<Pick<TodoIssue, "id" | "title" | "status">>;
+  readonly children: ReadonlyArray<Pick<TodoBoardIssue, "id" | "title" | "status">>;
   readonly deeperOpenCount: number;
 }
 
@@ -43,7 +43,7 @@ function countOpenDescendants(
 
 export function buildOpenChildrenPrompt(
   issues: ReadonlyArray<BoardIssueRef>,
-  issue: Pick<TodoIssue, "id" | "parentId">,
+  issue: Pick<TodoBoardIssue, "id" | "parentId">,
   status: string,
 ): OpenChildrenPrompt | null {
   const byParent = groupByParent(issues);

@@ -1,6 +1,6 @@
 import { joinSequenceEntry, sequenceEntryIds } from "@t3tools/shared/todoSequence";
 
-import { findIssueDirName } from "./issues.ts";
+import { findIssueDirName, makeLinkResolver } from "./issues.ts";
 
 export const SEQUENCE_FILE = "SEQUENCE.md";
 export const SEQUENCE_TEMP_FILE = `${SEQUENCE_FILE}.tmp`;
@@ -26,7 +26,7 @@ export const resolveSequence = (
   refs: ReadonlyArray<string>,
   issues: ReadonlyArray<SequenceIssue>,
 ): Array<string> => {
-  const ids = issues.map((issue) => issue.id);
+  const resolveId = makeLinkResolver(issues.map((issue) => issue.id));
   const openIds = new Set(
     issues.filter((issue) => !isClosedStatus(issue.status)).map((issue) => issue.id),
   );
@@ -35,10 +35,10 @@ export const resolveSequence = (
   for (const ref of refs) {
     const group: Array<string> = [];
     for (const token of sequenceEntryIds(ref)) {
-      const lookup = findIssueDirName(ids, token);
-      if (lookup.tag !== "found" || !openIds.has(lookup.name) || seen.has(lookup.name)) continue;
-      seen.add(lookup.name);
-      group.push(lookup.name);
+      const id = resolveId(token);
+      if (!openIds.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      group.push(id);
     }
     if (group.length > 0) entries.push(joinSequenceEntry(group));
   }

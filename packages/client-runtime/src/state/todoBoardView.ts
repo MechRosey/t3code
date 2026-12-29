@@ -1,5 +1,6 @@
-import type { TodoArchiveGroup, TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts";
+import type { TodoArchiveGroup, TodoBoardIssue, TodoBoardOutline } from "@t3tools/contracts";
 import { EPIC_MARKER_TAG, epicRootIssues } from "@t3tools/shared/todoEpics";
+import * as Equal from "effect/Equal";
 import { msg } from "gt-i18n";
 
 export const BOARD_STATUS_ORDER = [
@@ -45,7 +46,10 @@ export function capToSlots<T>(
   return { shown: items.slice(0, visible), hidden: items.length - visible };
 }
 
-function isDelegatedIssue(issue: TodoIssue, childrenByParent: Map<string, Array<TodoIssue>>) {
+function isDelegatedIssue(
+  issue: TodoBoardIssue,
+  childrenByParent: Map<string, Array<TodoBoardIssue>>,
+) {
   if (issue.status !== "done") return false;
   const children = childrenByParent.get(issue.id);
   if (children === undefined) return false;
@@ -109,7 +113,7 @@ const isBoardSortOrder = (value: string): value is BoardSortOrder =>
 
 export type BoardQuestionBadge = "human" | "open" | null;
 
-export function boardQuestionBadge(issue: TodoIssue): BoardQuestionBadge {
+export function boardQuestionBadge(issue: TodoBoardIssue): BoardQuestionBadge {
   if (issue.sections.openQuestions.hasHumanOpen) return "human";
   if (issue.sections.openQuestions.hasOpen) return "open";
   return null;
@@ -135,7 +139,7 @@ function boardSectionBadge(label: string, content: boolean, marker: boolean): Bo
   return { label, state, title: `${label}: ${stateText}` };
 }
 
-export function boardSectionBadges(issue: TodoIssue): ReadonlyArray<BoardSectionBadge> {
+export function boardSectionBadges(issue: TodoBoardIssue): ReadonlyArray<BoardSectionBadge> {
   const { sections } = issue;
   return [
     boardSectionBadge("B", sections.brief.content, false),
@@ -145,7 +149,7 @@ export function boardSectionBadges(issue: TodoIssue): ReadonlyArray<BoardSection
   ];
 }
 
-export function boardTags(issues: ReadonlyArray<TodoIssue>): Array<string> {
+export function boardTags(issues: ReadonlyArray<TodoBoardIssue>): Array<string> {
   const tags = new Set<string>();
   for (const issue of issues) {
     for (const tag of issue.tags) tags.add(tag);
@@ -154,9 +158,9 @@ export function boardTags(issues: ReadonlyArray<TodoIssue>): Array<string> {
 }
 
 export function filterIssuesByTag(
-  issues: ReadonlyArray<TodoIssue>,
+  issues: ReadonlyArray<TodoBoardIssue>,
   tag: string | null,
-): Array<TodoIssue> {
+): Array<TodoBoardIssue> {
   if (tag === null) return [...issues];
   return issues.filter((issue) => issue.tags.includes(tag));
 }
@@ -186,7 +190,7 @@ export function toggleEpicFilter(epic: string, currentEpic: string): string {
   return epic.toLowerCase() === currentEpic.toLowerCase() ? "" : epic;
 }
 
-export function matchesIssueFreeText(issue: TodoIssue, query: string): boolean {
+export function matchesIssueFreeText(issue: TodoBoardIssue, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (needle.length === 0) return true;
   if (issue.tags.some((tag) => tag.toLowerCase().includes(needle))) return true;
@@ -237,12 +241,12 @@ export interface BoardEpicQuickFilter {
 }
 
 export function boardEpicQuickFilters(
-  issues: ReadonlyArray<TodoIssue>,
+  issues: ReadonlyArray<TodoBoardIssue>,
 ): Array<BoardEpicQuickFilter> {
   return [...epicRootIssues(issues)].map(([epic, issue]) => ({ epic, hue: issue.rootHue }));
 }
 
-export function boardCommonTagQuickFilters(issues: ReadonlyArray<TodoIssue>): Array<string> {
+export function boardCommonTagQuickFilters(issues: ReadonlyArray<TodoBoardIssue>): Array<string> {
   const excluded = new Set<string>([EPIC_MARKER_TAG]);
   for (const epic of boardEpicQuickFilters(issues)) excluded.add(epic.epic.toLowerCase());
   const reference = issues.reduce((max, issue) => (issue.updated > max ? issue.updated : max), "");
@@ -269,13 +273,13 @@ export function boardCommonTagQuickFilters(issues: ReadonlyArray<TodoIssue>): Ar
     .map(([tag]) => tag);
 }
 
-function expandTagFilterAncestors(
-  matched: ReadonlyArray<TodoIssue>,
-  issuesById: Map<string, TodoIssue>,
-): Array<TodoIssue> {
+function expandTagFilterAncestors<Issue extends TodoBoardIssue>(
+  matched: ReadonlyArray<Issue>,
+  issuesById: Map<string, Issue>,
+): Array<Issue> {
   const seen = new Set<string>();
-  const expanded: Array<TodoIssue> = [];
-  const addOnce = (issue: TodoIssue) => {
+  const expanded: Array<Issue> = [];
+  const addOnce = (issue: Issue) => {
     if (seen.has(issue.id)) return;
     seen.add(issue.id);
     expanded.push(issue);
@@ -293,11 +297,14 @@ function expandTagFilterAncestors(
   return expanded;
 }
 
-export function sortBoardIssues(
-  issues: ReadonlyArray<TodoIssue>,
+export function sortBoardIssues<Issue extends TodoBoardIssue>(
+  issues: ReadonlyArray<Issue>,
   order: BoardSortOrder,
-): Array<TodoIssue> {
-  const comparators: Record<BoardSortOrder, (left: TodoIssue, right: TodoIssue) => number> = {
+): Array<Issue> {
+  const comparators: Record<
+    BoardSortOrder,
+    (left: TodoBoardIssue, right: TodoBoardIssue) => number
+  > = {
     "updated-desc": (left, right) =>
       right.updated.localeCompare(left.updated) || left.id.localeCompare(right.id),
     "created-desc": (left, right) =>
@@ -310,7 +317,9 @@ export function sortBoardIssues(
   return [...issues].sort(compare);
 }
 
-export function buildBlockedByIndex(issues: ReadonlyArray<TodoIssue>): Map<string, Array<string>> {
+export function buildBlockedByIndex(
+  issues: ReadonlyArray<TodoBoardIssue>,
+): Map<string, Array<string>> {
   const blockedBy = new Map<string, Array<string>>();
   for (const issue of issues) {
     for (const target of issue.links.blocks) {
@@ -332,7 +341,7 @@ export interface BoardCardRelation {
 }
 
 export interface BoardCardViewModel {
-  readonly issue: TodoIssue;
+  readonly issue: TodoBoardIssue;
   readonly isRoot: boolean;
   readonly hue: number | null;
   readonly tinted: boolean;
@@ -362,35 +371,86 @@ export interface BoardViewModel {
   readonly columns: ReadonlyArray<BoardColumnViewModel>;
 }
 
-export const EMPTY_BOARD_SNAPSHOT: TodoBoardSnapshot = {
+export const EMPTY_BOARD_SNAPSHOT: TodoBoardOutline = {
   root: "",
   repoName: "",
   issues: [],
   sequence: [],
 };
 
-export function cardHueStyle(issue: TodoIssue): Record<string, string> {
+export function reuseUnchangedIssues(
+  previous: TodoBoardOutline | null,
+  next: TodoBoardOutline,
+): TodoBoardOutline {
+  if (previous === null) return next;
+  const previousByPath = new Map(
+    previous.issues.map((issue) => [issue.markerPath, issue] as const),
+  );
+  return {
+    ...next,
+    issues: next.issues.map((issue) => {
+      const known = previousByPath.get(issue.markerPath);
+      return known !== undefined && Equal.equals(known, issue) ? known : issue;
+    }),
+  };
+}
+
+export function cardHueStyle(issue: TodoBoardIssue): Record<string, string> {
   return issue.rootHue === null ? {} : { "--card-hue": String(issue.rootHue) };
 }
 
-function toRelation(related: TodoIssue): BoardCardRelation {
+function toRelation(related: TodoBoardIssue): BoardCardRelation {
   return { id: related.id, title: related.title, closed: isClosedStatus(related.status) };
 }
 
-function toBlockedRelation(id: string, issuesById: Map<string, TodoIssue>): BoardCardRelation {
+function toBlockedRelation(id: string, issuesById: Map<string, TodoBoardIssue>): BoardCardRelation {
   const target = issuesById.get(id);
   return target === undefined ? { id, title: id, closed: false } : toRelation(target);
 }
 
+const sameRelations = (
+  left: ReadonlyArray<BoardCardRelation>,
+  right: ReadonlyArray<BoardCardRelation>,
+): boolean =>
+  left.length === right.length &&
+  left.every((relation, index) => {
+    const other = right[index];
+    return (
+      relation.id === other?.id &&
+      relation.title === other.title &&
+      relation.closed === other.closed
+    );
+  });
+
+const builtCards = new WeakMap<TodoBoardIssue, BoardCardViewModel>();
+
+function reuseBuiltCard(next: BoardCardViewModel): BoardCardViewModel {
+  const built = builtCards.get(next.issue);
+  if (
+    built !== undefined &&
+    sameRelations(
+      built.parent === null ? [] : [built.parent],
+      next.parent === null ? [] : [next.parent],
+    ) &&
+    sameRelations(built.blockedBy, next.blockedBy) &&
+    sameRelations(built.blocks, next.blocks) &&
+    sameRelations(built.children, next.children)
+  ) {
+    return built;
+  }
+  builtCards.set(next.issue, next);
+  return next;
+}
+
 function toCard(
-  issue: TodoIssue,
-  issuesById: Map<string, TodoIssue>,
+  issue: TodoBoardIssue,
+  issuesById: Map<string, TodoBoardIssue>,
   blockedByIndex: Map<string, Array<string>>,
-  childrenByParent: Map<string, Array<TodoIssue>>,
+  childrenByParent: Map<string, Array<TodoBoardIssue>>,
 ): BoardCardViewModel {
   const blockerIds = blockedByIndex.get(issue.id) ?? [];
   const parent = issue.parentId === null ? null : (issuesById.get(issue.parentId) ?? null);
-  return {
+  return reuseBuiltCard({
     issue,
     isRoot: issue.parentId === null,
     hue: issue.rootHue,
@@ -407,7 +467,7 @@ function toCard(
     }),
     blocks: [...new Set(issue.links.blocks)].map((id) => toBlockedRelation(id, issuesById)),
     children: (childrenByParent.get(issue.id) ?? []).map(toRelation),
-  };
+  });
 }
 
 export interface BoardFilterUiState {
@@ -422,7 +482,9 @@ type BoardFilterAndSort = {
   readonly sort: BoardSortOrder;
 } & BoardFilterUiState;
 
-export function boardFilterMatcher(uiState: BoardFilterUiState): (issue: TodoIssue) => boolean {
+export function boardFilterMatcher(
+  uiState: BoardFilterUiState,
+): (issue: TodoBoardIssue) => boolean {
   const tag = uiState.tag ?? null;
   const epic = uiState.epic ?? "";
   const specTerms = parseTagSpec(uiState.tagSpec ?? "");
@@ -434,10 +496,10 @@ export function boardFilterMatcher(uiState: BoardFilterUiState): (issue: TodoIss
     matchesIssueFreeText(issue, query);
 }
 
-function filterAndSortIssues(
-  issues: ReadonlyArray<TodoIssue>,
+function filterAndSortIssues<Issue extends TodoBoardIssue>(
+  issues: ReadonlyArray<Issue>,
   uiState: BoardFilterAndSort,
-): Array<TodoIssue> {
+): Array<Issue> {
   const issuesById = new Map(issues.map((issue) => [issue.id, issue] as const));
   const matched = issues.filter(boardFilterMatcher(uiState));
   return sortBoardIssues(expandTagFilterAncestors(matched, issuesById), uiState.sort);
@@ -470,14 +532,14 @@ export function filterArchiveGroups(
 }
 
 export function buildBoardViewModel(
-  snapshot: TodoBoardSnapshot,
+  snapshot: TodoBoardOutline,
   uiState: BoardFilterAndSort,
 ): BoardViewModel {
   const issuesById = new Map(snapshot.issues.map((issue) => [issue.id, issue] as const));
   const blockedByIndex = buildBlockedByIndex(snapshot.issues);
   const childrenByParent = buildChildIssuesIndex(snapshot.issues);
   const visible = filterAndSortIssues(snapshot.issues, uiState);
-  const grouped = new Map<string, Array<TodoIssue>>();
+  const grouped = new Map<string, Array<TodoBoardIssue>>();
   for (const issue of visible) {
     const column = isDelegatedIssue(issue, childrenByParent) ? "delegated" : issue.status;
     const cards = grouped.get(column);
@@ -507,8 +569,10 @@ export function buildBoardViewModel(
   };
 }
 
-function buildChildIssuesIndex(issues: ReadonlyArray<TodoIssue>): Map<string, Array<TodoIssue>> {
-  const childrenByParent = new Map<string, Array<TodoIssue>>();
+function buildChildIssuesIndex(
+  issues: ReadonlyArray<TodoBoardIssue>,
+): Map<string, Array<TodoBoardIssue>> {
+  const childrenByParent = new Map<string, Array<TodoBoardIssue>>();
   for (const issue of issues) {
     if (issue.parentId === null) continue;
     const siblings = childrenByParent.get(issue.parentId);
@@ -522,10 +586,10 @@ function buildChildIssuesIndex(issues: ReadonlyArray<TodoIssue>): Map<string, Ar
 }
 
 function subtreeOf(
-  root: TodoIssue,
-  childrenByParent: Map<string, Array<TodoIssue>>,
-): Array<TodoIssue> {
-  const members: Array<TodoIssue> = [];
+  root: TodoBoardIssue,
+  childrenByParent: Map<string, Array<TodoBoardIssue>>,
+): Array<TodoBoardIssue> {
+  const members: Array<TodoBoardIssue> = [];
   const stack = [root];
   while (stack.length > 0) {
     const current = stack.pop()!;
@@ -536,14 +600,18 @@ function subtreeOf(
   return members;
 }
 
-export function boardArchiveEligibleSubtrees(issues: ReadonlyArray<TodoIssue>): Array<TodoIssue> {
+export function boardArchiveEligibleSubtrees(
+  issues: ReadonlyArray<TodoBoardIssue>,
+): Array<TodoBoardIssue> {
   const childrenByParent = buildChildIssuesIndex(issues);
   return issues.filter((issue) =>
     subtreeOf(issue, childrenByParent).every((member) => isClosedStatus(member.status)),
   );
 }
 
-export function boardArchiveSweepCandidates(issues: ReadonlyArray<TodoIssue>): Array<TodoIssue> {
+export function boardArchiveSweepCandidates(
+  issues: ReadonlyArray<TodoBoardIssue>,
+): Array<TodoBoardIssue> {
   return boardArchiveEligibleSubtrees(issues).filter((issue) => issue.depth === 0);
 }
 

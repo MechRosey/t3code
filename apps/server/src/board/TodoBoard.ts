@@ -16,13 +16,16 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import {
+  type TodoBoardIssue,
   type TodoBoardMutateInput,
   type TodoBoardOpenChildrenMode,
+  type TodoBoardOutline,
   type TodoBoardRegenerateTarget,
   type TodoBoardSequenceInput,
   type TodoBoardSequenceResult,
   type TodoBoardSnapshot,
   type TodoIssue,
+  type TodoIssueBody,
   TodoBoardError,
 } from "@t3tools/contracts";
 import type { TodoArchiveGroup, TodoArchiveReadResult } from "@t3tools/contracts";
@@ -45,7 +48,7 @@ import {
   type IssueDirLookup,
   MarkerConflictError,
   repoDisplayName,
-  resolveLinkId,
+  makeLinkResolver,
 } from "./issues.ts";
 import {
   applyComment,
@@ -81,6 +84,13 @@ interface MarkerStat {
   readonly size: number;
 }
 
+interface ParsedMarker {
+  readonly stat: MarkerStat;
+  readonly issue: BoardIssue;
+  readonly sections: TodoIssue["sections"];
+  built?: TodoIssue;
+}
+
 interface IssueDir {
   readonly name: string;
   readonly rel: string;
@@ -92,9 +102,11 @@ interface WatchEntry {
   readonly scope: Scope.Closeable;
   readonly changes: PubSub.PubSub<{ readonly seq: number; readonly snapshot: TodoBoardSnapshot }>;
   readonly state: Ref.Ref<{ seq: number; snapshot: TodoBoardSnapshot | null }>;
+  readonly refreshGate: Semaphore.Semaphore;
 }
 
 const CANCELLED_STATUS = "cancelled";
+const MARKER_READ_CONCURRENCY = 32;
 const POINTER_FILE = ".todo.html";
 const POINTER_PATTERN = /<script\b[^>]*\bid="todo-pointer"[^>]*>([\s\S]*?)<\/script>/;
 
@@ -120,6 +132,13 @@ export class TodoBoard extends Context.Service<
     readonly stream: (input: {
       readonly cwd: string;
     }) => Stream.Stream<TodoBoardSnapshot, TodoBoardError>;
+    readonly streamOutline: (input: {
+      readonly cwd: string;
+    }) => Stream.Stream<TodoBoardOutline, TodoBoardError>;
+    readonly streamIssueBody: (input: {
+      readonly cwd: string;
+      readonly id: string;
+    }) => Stream.Stream<TodoIssueBody, TodoBoardError>;
   }
 >()("t3/board/TodoBoard") {}
 
@@ -129,6 +148,37 @@ const toSections = (sections: IssueSections): TodoIssue["sections"] => ({
   doing: { content: sections.doing.content, marker: sections.doing.marker },
   log: { content: sections.log.content },
   openQuestions: sections.openQuestions,
+});
+
+const sameRefs = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
+  left.length === right.length && left.every((ref, index) => ref === right[index]);
+
+const reuseBuiltIssue = (marker: ParsedMarker, next: TodoIssue): TodoIssue => {
+  const { built } = marker;
+  if (
+    built !== undefined &&
+    built.markerPath === next.markerPath &&
+    built.archived === next.archived &&
+    built.parentId === next.parentId &&
+    built.depth === next.depth &&
+    built.rootHue === next.rootHue &&
+    sameRefs(built.links.blocks, next.links.blocks) &&
+    sameRefs(built.links.relates, next.links.relates)
+  ) {
+    return built;
+  }
+  marker.built = next;
+  return next;
+};
+
+const toBoardIssue = ({ body: _body, sections, ...issue }: TodoIssue): TodoBoardIssue => ({
+  ...issue,
+  sections: { ...sections, brief: { content: sections.brief.content } },
+});
+
+const toOutline = (snapshot: TodoBoardSnapshot): TodoBoardOutline => ({
+  ...snapshot,
+  issues: snapshot.issues.map(toBoardIssue),
 });
 
 const toError = (failure: TodoBoardFailure, message: string, cause?: unknown): TodoBoardError =>
@@ -180,6 +230,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const localZone = DateTime.zoneMakeLocal();
+  const parsedMarkers = new Map<string, ParsedMarker>();
   const locks = yield* Ref.make(new Map<string, Semaphore.Semaphore>());
   const watchers = yield* Ref.make(new Map<string, WatchEntry>());
   const watcherGate = yield* Semaphore.make(1);
@@ -274,7 +325,7 @@ const make = Effect.gen(function* () {
     const files = entries
       .map((entry) => normalizeSlashes(entry))
       .filter((entry) => entry.endsWith(".md"))
-      .filter((entry) => !isArchivedPath(root, path.join(root, entry)));
+      .filter((entry) => !isArchivedPath(root, `${root}/${entry}`));
     const markers = new Map<string, string>();
     for (const file of files.toSorted()) {
       const segments = file.split("/");
@@ -304,6 +355,39 @@ const make = Effect.gen(function* () {
     const stat = yield* markerStat(absolute, info);
     return { text, stat };
   });
+
+  const readParsedMarker = Effect.fnUntraced(function* (root: string, dir: IssueDir) {
+    const absolute = path.join(root, dir.markerRel);
+    const stat = yield* markerStat(absolute, yield* statInfo(absolute));
+    const cached = parsedMarkers.get(absolute);
+    if (cached?.stat.mtimeMs === stat.mtimeMs && cached.stat.size === stat.size) return cached;
+    const text = yield* fs
+      .readFileString(absolute)
+      .pipe(
+        Effect.mapError((cause) =>
+          toError("operation_failed", `Failed to read ${absolute}`, cause),
+        ),
+      );
+    const issue = parseIssue(text, dir.name);
+    const parsed: ParsedMarker = { stat, issue, sections: toSections(getSectionMap(issue.body)) };
+    parsedMarkers.set(absolute, parsed);
+    return parsed;
+  });
+
+  const readParsedMarkers = (root: string, dirs: ReadonlyArray<IssueDir>) =>
+    Effect.forEach(
+      dirs,
+      (dir) => Effect.map(readParsedMarker(root, dir), (parsed) => ({ dir, parsed })),
+      { concurrency: MARKER_READ_CONCURRENCY },
+    );
+
+  const forgetMissingMarkers = (root: string, dirs: ReadonlyArray<IssueDir>) => {
+    const live = new Set(dirs.map((dir) => path.join(root, dir.markerRel)));
+    const prefix = path.join(root, path.sep);
+    for (const absolute of parsedMarkers.keys()) {
+      if (absolute.startsWith(prefix) && !live.has(absolute)) parsedMarkers.delete(absolute);
+    }
+  };
 
   const writeMarker = Effect.fn("TodoBoard.writeMarker")(function* (
     root: string,
@@ -374,20 +458,27 @@ const make = Effect.gen(function* () {
     archived = false,
   ) {
     const dirs = yield* listIssueDirs(root, { looseRootMarkers: archived });
-    const active = dirs;
-    const knownIds = active.map((dir) => dir.name);
+    if (!archived) forgetMissingMarkers(root, dirs);
+    return yield* readIssueDirs(root, dirs, archived);
+  });
+
+  const readIssueDirs = Effect.fn("TodoBoard.readIssueDirs")(function* (
+    root: string,
+    active: ReadonlyArray<IssueDir>,
+    archived = false,
+  ) {
+    const resolveLink = makeLinkResolver(active.map((dir) => dir.name));
     const looseRoot = archived
       ? (active.find((dir) => !dir.markerRel.includes("/")) ?? null)
       : null;
     const rootHues = new Map<string, number | null>();
     if (looseRoot !== null) {
-      const { text } = yield* readMarker(root, looseRoot);
-      rootHues.set(looseRoot.name, toRootHue(parseIssue(text, looseRoot.name).fm.colour));
+      const { issue } = yield* readParsedMarker(root, looseRoot);
+      rootHues.set(looseRoot.name, toRootHue(issue.fm.colour));
     }
     const issues: Array<TodoIssue> = [];
-    for (const dir of active) {
-      const { text } = yield* readMarker(root, dir);
-      const parsed = parseIssue(text, dir.name);
+    for (const { dir, parsed: marker } of yield* readParsedMarkers(root, active)) {
+      const parsed = marker.issue;
       const segments = dir.rel.split("/");
       const loose = dir.markerRel.split("/").length === 1;
       const depth = looseRoot === null ? segments.length - 1 : loose ? 0 : segments.length;
@@ -404,26 +495,28 @@ const make = Effect.gen(function* () {
         rootHues.set(dir.name, toRootHue(parsed.fm.colour));
       }
       const rootId = looseRoot !== null ? (looseRoot.name ?? "") : (segments[0] ?? "");
-      issues.push({
-        id: parsed.fm.id,
-        title: parsed.fm.title,
-        status: canonicalStatus(parsed.fm.status),
-        created: parsed.fm.created,
-        updated: parsed.fm.updated,
-        tags: [...parsed.fm.tags],
-        epic: parsed.fm.epic ?? null,
-        parentId,
-        depth,
-        rootHue: rootHues.get(rootId) ?? null,
-        markerPath: normalizeSlashes(path.join(root, dir.markerRel)),
-        archived,
-        sections: toSections(getSectionMap(parsed.body)),
-        body: parsed.body,
-        links: {
-          blocks: parsed.fm.links.blocks.map((ref) => resolveLinkId(ref, knownIds)),
-          relates: parsed.fm.links.relates.map((ref) => resolveLinkId(ref, knownIds)),
-        },
-      });
+      issues.push(
+        reuseBuiltIssue(marker, {
+          id: parsed.fm.id,
+          title: parsed.fm.title,
+          status: canonicalStatus(parsed.fm.status),
+          created: parsed.fm.created,
+          updated: parsed.fm.updated,
+          tags: [...parsed.fm.tags],
+          epic: parsed.fm.epic ?? null,
+          parentId,
+          depth,
+          rootHue: rootHues.get(rootId) ?? null,
+          markerPath: normalizeSlashes(path.join(root, dir.markerRel)),
+          archived,
+          sections: marker.sections,
+          body: parsed.body,
+          links: {
+            blocks: parsed.fm.links.blocks.map(resolveLink),
+            relates: parsed.fm.links.relates.map(resolveLink),
+          },
+        }),
+      );
     }
     if (archived) return { root, repoName: repoDisplayName(root), issues, sequence: [] };
     const sequence = yield* readResolvedSequence(root, issues);
@@ -475,11 +568,34 @@ const make = Effect.gen(function* () {
       : Effect.fail(toError("issue_not_found", `Issue not found: ${id}`));
   };
 
+  const publishBoard = Effect.fn("TodoBoard.publishBoard")(function* <E>(
+    root: string,
+    read: Effect.Effect<TodoBoardSnapshot, E>,
+  ) {
+    const entry = (yield* Ref.get(watchers)).get(root);
+    if (entry === undefined) return yield* read;
+    return yield* entry.refreshGate.withPermits(1)(
+      Effect.gen(function* () {
+        const snapshot = yield* read;
+        const state = yield* Ref.get(entry.state);
+        if (state.snapshot !== null && Equal.equals(state.snapshot, snapshot)) return snapshot;
+        const seq = state.seq + 1;
+        yield* Ref.set(entry.state, { seq, snapshot });
+        yield* PubSub.publish(entry.changes, { seq, snapshot });
+        return snapshot;
+      }),
+    );
+  });
+
   const rebuildFromDisk = Effect.fn("TodoBoard.rebuildFromDisk")(function* (
     root: string,
     id: string,
+    dirs: ReadonlyArray<IssueDir>,
   ) {
-    const snapshot = yield* readBoardAt(root);
+    const snapshot = yield* publishBoard(
+      root,
+      readIssueDirs(root, dirs).pipe(Effect.catch(() => readBoardAt(root))),
+    );
     const issue = snapshot.issues.find((entry) => entry.id === id);
     if (!issue) {
       return yield* toError("issue_not_found", `Issue not found after mutation: ${id}`);
@@ -496,11 +612,16 @@ const make = Effect.gen(function* () {
       readonly epic: string | null;
       readonly dir: string;
     }> = [];
-    for (const dir of dirs) {
+    const markers = yield* Effect.forEach(
+      dirs,
+      (dir) => Effect.option(readParsedMarker(root, dir)),
+      { concurrency: MARKER_READ_CONCURRENCY },
+    );
+    for (const [index, dir] of dirs.entries()) {
+      const marker = markers[index];
+      if (marker === undefined || Option.isNone(marker)) continue;
       const markerPath = path.join(root, dir.markerRel);
-      const text = yield* fs.readFileString(markerPath).pipe(Effect.option);
-      if (Option.isNone(text)) continue;
-      const { fm } = parseIssue(text.value, dir.name);
+      const { fm } = marker.value.issue;
       candidates.push({
         tags: fm.tags,
         epic: fm.epic ?? null,
@@ -668,12 +789,11 @@ const make = Effect.gen(function* () {
             : dirs;
         const children: Array<{ id: string; status: string }> = [];
         const prefix = `${target.rel}/`;
-        for (const dir of statusDirs) {
-          if (!dir.rel.startsWith(prefix)) continue;
-          if (dir.rel.slice(prefix.length).includes("/")) continue;
-          const { text } = yield* readMarker(root, dir);
-          const parsed = parseIssue(text, dir.name);
-          children.push({ id: parsed.fm.id, status: parsed.fm.status });
+        const childDirs = statusDirs.filter(
+          (dir) => dir.rel.startsWith(prefix) && !dir.rel.slice(prefix.length).includes("/"),
+        );
+        for (const { parsed: child } of yield* readParsedMarkers(root, childDirs)) {
+          children.push({ id: child.issue.fm.id, status: child.issue.fm.status });
         }
         yield* runRule(() =>
           assertStatusChildrenGuard(input.id, input.status, children, input.force),
@@ -685,7 +805,7 @@ const make = Effect.gen(function* () {
         if (isClosedStatus(next.fm.status)) {
           yield* removeFromSequence(root, statusDirs, target);
         }
-        return { issue: yield* rebuildFromDisk(root, parsed.fm.id) };
+        return { issue: yield* rebuildFromDisk(root, parsed.fm.id, statusDirs) };
       }
       case "comment": {
         const { text, stat } = yield* readMarker(root, target);
@@ -697,7 +817,7 @@ const make = Effect.gen(function* () {
           now,
         );
         yield* writeMarker(root, target, next, stat);
-        return { issue: yield* rebuildFromDisk(root, parsed.fm.id) };
+        return { issue: yield* rebuildFromDisk(root, parsed.fm.id, dirs) };
       }
       case "tag": {
         const { text, stat } = yield* readMarker(root, target);
@@ -708,7 +828,7 @@ const make = Effect.gen(function* () {
           now,
         );
         yield* writeMarker(root, target, next, stat);
-        return { issue: yield* rebuildFromDisk(root, parsed.fm.id) };
+        return { issue: yield* rebuildFromDisk(root, parsed.fm.id, dirs) };
       }
       case "link": {
         const knownIds = dirs.map((dir) => dir.name);
@@ -734,7 +854,7 @@ const make = Effect.gen(function* () {
           ),
         );
         yield* writeMarker(root, target, next, stat);
-        return { issue: yield* rebuildFromDisk(root, parsed.fm.id) };
+        return { issue: yield* rebuildFromDisk(root, parsed.fm.id, dirs) };
       }
       case "rollup": {
         const childSegments = target.rel.split("/");
@@ -757,20 +877,18 @@ const make = Effect.gen(function* () {
           now,
         );
         yield* writeMarker(root, parentDir, next, parent.stat);
-        return { issue: yield* rebuildFromDisk(root, parentParsed.fm.id) };
+        return { issue: yield* rebuildFromDisk(root, parentParsed.fm.id, dirs) };
       }
       case "archive": {
         const subtree = dirs.filter(
           (dir) => dir.rel === target.rel || dir.rel.startsWith(`${target.rel}/`),
         );
         const members: Array<{ id: string; status: string }> = [];
-        for (const member of subtree) {
-          const { text } = yield* readMarker(root, member);
-          const parsed = parseIssue(text, member.name);
-          members.push({ id: parsed.fm.id, status: parsed.fm.status });
+        for (const { parsed: member } of yield* readParsedMarkers(root, subtree)) {
+          members.push({ id: member.issue.fm.id, status: member.issue.fm.status });
         }
         yield* runRule(() => assertSubtreeClosed(input.id, members));
-        const before = yield* rebuildFromDisk(root, target.name);
+        const before = yield* rebuildFromDisk(root, target.name, dirs);
         const archiveRoot = path.join(root, "archive");
         yield* fs
           .makeDirectory(archiveRoot, { recursive: true })
@@ -905,29 +1023,7 @@ const make = Effect.gen(function* () {
   const startWatcher = (root: string, entry: WatchEntry) =>
     Stream.runForEach(
       fs.watch(root, { recursive: true }).pipe(Stream.debounce(Duration.millis(100))),
-      () =>
-        Effect.gen(function* () {
-          const snapshot = yield* readBoardAt(root).pipe(Effect.orElseSucceed(() => null));
-          if (snapshot === null) return;
-          const [publish, nextSeq] = yield* Ref.modify(
-            entry.state,
-            (
-              state,
-            ): readonly [
-              readonly [boolean, number],
-              { seq: number; snapshot: TodoBoardSnapshot | null },
-            ] => {
-              if (state.snapshot !== null && Equal.equals(state.snapshot, snapshot)) {
-                return [[false, state.seq], state];
-              }
-              const updated = { seq: state.seq + 1, snapshot };
-              return [[true, updated.seq], updated];
-            },
-          );
-          if (publish) {
-            yield* PubSub.publish(entry.changes, { seq: nextSeq, snapshot }).pipe(Effect.asVoid);
-          }
-        }),
+      () => publishBoard(root, readBoardAt(root)).pipe(Effect.ignore),
     ).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(entry.scope));
 
   const acquireWatch = (cwd: string) =>
@@ -953,6 +1049,7 @@ const make = Effect.gen(function* () {
             seq: 0,
             snapshot: null,
           }),
+          refreshGate: yield* Semaphore.make(1),
         };
         yield* Ref.update(watchers, (map) => new Map(map).set(root, entry));
         yield* startWatcher(root, entry);
@@ -980,6 +1077,27 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  const streamSnapshots = (cwd: string, { reread }: { readonly reread: boolean }) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const { root, entry } = yield* acquireWatch(cwd);
+        yield* Effect.addFinalizer(() => releaseWatch(root));
+        const subscription = yield* PubSub.subscribe(entry.changes);
+        if (reread || (yield* Ref.get(entry.state)).snapshot === null) {
+          yield* publishBoard(root, readBoardAt(root));
+        }
+        const current = yield* Ref.get(entry.state);
+        return Stream.fromIterable(current.snapshot === null ? [] : [current.snapshot]).pipe(
+          Stream.concat(
+            Stream.fromSubscription(subscription).pipe(
+              Stream.filter((update) => update.seq > current.seq),
+              Stream.map((update) => update.snapshot),
+            ),
+          ),
+        );
+      }),
+    );
+
   return TodoBoard.of({
     read: Effect.fn("TodoBoard.read")(function* (input: { readonly cwd: string }) {
       const root = yield* resolveRoot(input.cwd);
@@ -1004,23 +1122,16 @@ const make = Effect.gen(function* () {
       const root = yield* resolveRoot(input.cwd);
       return yield* withLock(root, regenerateAt(root, input.target));
     }),
-    stream: (input) =>
-      Stream.unwrap(
-        Effect.gen(function* () {
-          const { root, entry } = yield* acquireWatch(input.cwd);
-          yield* Effect.addFinalizer(() => releaseWatch(root));
-          const subscription = yield* PubSub.subscribe(entry.changes);
-          const startSeq = (yield* Ref.get(entry.state)).seq;
-          const snapshot = yield* readBoardAt(root);
-          return Stream.make(snapshot).pipe(
-            Stream.concat(
-              Stream.fromSubscription(subscription).pipe(
-                Stream.filter((update) => update.seq > startSeq),
-                Stream.map((update) => update.snapshot),
-              ),
-            ),
-          );
-        }),
+    stream: (input) => streamSnapshots(input.cwd, { reread: true }),
+    streamOutline: (input) =>
+      streamSnapshots(input.cwd, { reread: true }).pipe(Stream.map(toOutline)),
+    streamIssueBody: (input) =>
+      streamSnapshots(input.cwd, { reread: false }).pipe(
+        Stream.map(
+          (snapshot) => snapshot.issues.find((issue) => issue.id === input.id)?.body ?? null,
+        ),
+        Stream.changes,
+        Stream.map((body) => ({ body })),
       ),
   });
 });
