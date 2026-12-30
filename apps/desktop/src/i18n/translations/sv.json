@@ -31,29 +31,29 @@
   "1f0546c43b56fda7": "T3 Code använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "c3833e8fb4e7d79b": "Faller tillbaka på Windows-backend så att T3 Code kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "f2fcf18e12c0e62e": "En annan T3 Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "f0c0472d40ded9c8": [
+  "c353bd9eb1034760": "En annan T3 Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs.",
+  "63c0c99f74a8e92b": [
     "En annan T3 Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `",
     ["flag"],
-    "` till varje kommando. Öppna sedan T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "` till varje kommando. Öppna sedan T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs."
   ],
-  "da633553704329ef": ["T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
-  "8d2a42527fff502b": ["T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."],
-  "57a607f86f2e172e": [
+  "32e62b62f67b1a63": ["T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs."],
+  "fee02bf71ec3624b": ["T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs."],
+  "139465cfa73ba273": [
     "En annan T3 Code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Om en T3 Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Om en T3 Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs."
   ],
-  "ced465c680b76749": [
+  "d670769fb77de55c": [
     "En annan T3 Code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Om en T3 Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Om en T3 Code-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna T3 Code igen. Du kan också ange en separat T3TODO_HOME och parkoppla med servern som körs."
   ],
   "98f22d2462790e6b": "Stänga av den lokala miljön?",
   "d477df43f982cd14": "Bakgrundstjänsten körs redan, så T3 Code kan inte starta sin egen server. Tjänsten fortsätter köras och du kan ansluta till den under Inställningar → Miljöer.",
