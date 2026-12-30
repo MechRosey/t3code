@@ -237,7 +237,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
   });
 
   // regression: #67749
-  it("expands a home-relative T3CODE_HOME the way the server does", async () => {
+  it("expands a home-relative T3TODO_HOME the way the server does", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-tilde-"));
     try {
       const cwd = NodePath.join(root, "cwd");
@@ -248,7 +248,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
         home: NodePath.join(root, "t3-data"),
         binDir,
         cwd,
-        env: { HOME: root, T3CODE_HOME: "~/t3-data" },
+        env: { HOME: root, T3TODO_HOME: "~/t3-data" },
       });
       expect(installed.code, installed.output).toBe(0);
       expect(await NodeFSP.readFile(NodePath.join(binDir, "t3"), "utf8")).toBe(
@@ -326,7 +326,7 @@ echo 'v1.2.4-nightly.20261226.1'
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3 command", () => {
   // regression: #67749
-  it("expands a home-relative T3CODE_HOME the way the server does", async () => {
+  it("expands a home-relative T3TODO_HOME the way the server does", async () => {
     // PowerShell takes its home folder from the account, so the test home has to be inside it.
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.homedir(), "t3-install-tilde-"));
     try {
@@ -338,7 +338,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
         home: NodePath.join(root, "t3-data"),
         binDir,
         cwd,
-        env: { T3CODE_HOME: `~/${NodePath.basename(root)}/t3-data` },
+        env: { T3TODO_HOME: `~/${NodePath.basename(root)}/t3-data` },
       });
       expect(installed.code, installed.output).toBe(0);
       expect(await NodeFSP.readFile(NodePath.join(binDir, "t3.cmd"), "utf8")).toContain(

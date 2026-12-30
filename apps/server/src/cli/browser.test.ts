@@ -20,7 +20,7 @@ import * as PreviewBrowserHost from "../preview/PreviewBrowserHost.ts";
 import { browserCommand, openBrowserUrl } from "./browser.ts";
 
 const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
-const BROWSER_ROOT = "/home/me/.t3/tools/chrome-headless-shell";
+const BROWSER_ROOT = "/home/me/.t3todo/tools/chrome-headless-shell";
 const BROWSER = `${BROWSER_ROOT}/linux64/154/chrome-headless-shell`;
 
 const notFound = (method: string, path: string) =>
@@ -38,8 +38,11 @@ const notFound = (method: string, path: string) =>
 const runSetupAsRoot = (input: {
   readonly profile: string | undefined;
   readonly missingAudioLibrary?: boolean;
+  readonly args?: ReadonlyArray<string>;
+  readonly env?: Record<string, string>;
 }) => {
-  const environment = { SUDO_USER: "me", LC_ALL: "fr_FR.UTF-8" };
+  const environment = { SUDO_USER: "me", LC_ALL: "fr_FR.UTF-8", ...input.env };
+  const listed: Array<string> = [];
   const files = new Map([
     [USERNS_RESTRICTION, input.missingAudioLibrary ? "0\n" : "1\n"],
     [BROWSER, ""],
@@ -62,6 +65,7 @@ const runSetupAsRoot = (input: {
         : Effect.succeed(content);
     },
     readDirectoryEntries: (path) => {
+      listed.push(path.replaceAll("\\", "/"));
       const entries = directories.get(path);
       return entries === undefined
         ? Effect.fail(notFound("readDirectoryEntries", path))
@@ -75,6 +79,7 @@ const runSetupAsRoot = (input: {
       const { command: name, args, options } = command;
       commands.push([name, ...args].join(" "));
       let output = "";
+      if (name === "getent") output = "me:x:1000:1000::/home/me:/bin/sh\n";
       if (name === "fc-match") output = "/usr/share/fonts/sans.ttf";
       if (name === BROWSER) {
         output = input.missingAudioLibrary
@@ -108,10 +113,10 @@ const runSetupAsRoot = (input: {
   return Effect.gen(function* () {
     yield* Command.runWith(browserCommand, { version: packageJson.version })([
       "setup",
-      "--base-dir",
-      "/home/me/.t3",
+      ...(input.args ?? ["--base-dir", "/home/me/.t3todo"]),
     ]);
     return {
+      listed,
       output: (yield* TestConsole.logLines).join("\n"),
       profile: files.get(PreviewBrowserHost.APPARMOR_PROFILE_PATH),
       loads: commands.filter((command) => command.startsWith("apparmor_parser")),
@@ -138,6 +143,18 @@ const runSetupAsRoot = (input: {
     ),
   );
 };
+
+it.effect.each([
+  { label: "the invoking user's home under sudo", env: {}, home: "/home/me/.t3todo" },
+  { label: "T3TODO_HOME", env: { T3TODO_HOME: "/custom" }, home: "/custom" },
+])("t3 browser setup without --base-dir looks in $label", (input) =>
+  Effect.gen(function* () {
+    const result = yield* runSetupAsRoot({ profile: undefined, args: [], env: input.env });
+    expect(
+      result.listed.some((path) => path.includes(`${input.home}/tools/chrome-headless-shell`)),
+    ).toBe(true);
+  }),
+);
 
 const LOAD = `apparmor_parser -r ${PreviewBrowserHost.APPARMOR_PROFILE_PATH}`;
 
