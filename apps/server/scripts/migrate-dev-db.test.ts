@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../src/persistence/Migrations.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { dropResumableFamilies, runMigrateDevDb } from "./migrate-dev-db.ts";
 
@@ -326,6 +327,42 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         { sharedHome: sourceDir },
       ).pipe(Effect.flip);
       assert.equal(error._tag, "MigrateDevDbSharedHomeError");
+    }),
+  );
+
+  it.effect("protects the fork's and upstream's homes and seeds from the fork's", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const userHome = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-user-" });
+      const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-source-" });
+      const source = yield* createFixtureSource(elsewhere);
+      const inUserHome = Effect.provideService(HostProcess.HomeDirectory, userHome);
+      const limits = { projects: 5, threadsPerProject: 10 };
+
+      const missing = yield* runMigrateDevDb({ baseDir: elsewhere, ...limits }).pipe(
+        inUserHome,
+        Effect.flip,
+      );
+      assert.equal(
+        missing._tag === "MigrateDevDbSourceMissingError" && missing.sourcePath,
+        path.join(userHome, ".t3todo", "userdata", "statev2.sqlite"),
+      );
+
+      for (const name of [".t3todo", ".t3"]) {
+        const baseDir = path.join(userHome, name);
+        const live = path.join(baseDir, "userdata", "statev2.sqlite");
+        yield* fs.makeDirectory(path.dirname(live), { recursive: true });
+        yield* fs.copyFile(source, live);
+
+        const rebuild = yield* runMigrateDevDb({ baseDir, source, ...limits }).pipe(
+          inUserHome,
+          Effect.flip,
+        );
+        assert.equal(rebuild._tag, "MigrateDevDbSharedHomeError", name);
+        const drop = yield* dropResumableFamilies(live).pipe(inUserHome, Effect.flip);
+        assert.equal(drop._tag, "MigrateDevDbSharedHomeError", name);
+      }
     }),
   );
 });

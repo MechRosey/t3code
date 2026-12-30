@@ -71,4 +71,23 @@ it.layer(NodeServices.layer)("t3-sqlite-state", (it) => {
         assert.equal(aliasError._tag, "SqliteStateSharedHomeMutationError");
       }),
   );
+
+  it.effect("refuses to mutate either the fork's or upstream's home", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const userHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-sqlite-state-user-" });
+
+      for (const name of [".t3todo", ".t3"]) {
+        const baseDir = path.join(userHome, name);
+        yield* createFixtureDatabase(baseDir);
+        const error = yield* runSqliteState({
+          operation: "exec",
+          baseDir,
+          sql: "DELETE FROM fixtures",
+        }).pipe(Effect.provideService(HostProcess.HomeDirectory, userHome), Effect.flip);
+        assert.equal(error._tag, "SqliteStateSharedHomeMutationError", name);
+      }
+    }),
+  );
 });
