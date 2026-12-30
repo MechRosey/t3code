@@ -11,7 +11,14 @@ import { HOME_DIR_NAME, HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 const upstreamHomeNames = [
   /T3CODE_HOME/gu,
   /(?:~|\$HOME|\$\{home(?:Dir|Directory)?\}|\$env:USERPROFILE|%USERPROFILE%)[/\\]+\.t3(?![\w.-])/giu,
-  /(?:homedir\(\)|\bHomeDirectory|\bhomeDirectory|\bhome)\s*[,/]\s*["']\.t3["'/]/gu,
+  /\}[/\\]+\.t3(?![\w.-])/gu,
+];
+const quotedHomeSegment = /["'`]\.t3(?=["'`/])/gu;
+const keepsATreeLocalDir = [
+  /^packages\/shared\/src\/devHome\.ts$/u,
+  /^packages\/contracts\/src\/t3ProjectFile\.ts$/u,
+  /^scripts\/setup-worktree\.ts$/u,
+  /^scripts\/profile-startup\.mjs$/u,
 ];
 
 const namesUpstreamHome = /\.(?:ts|tsx|js|mjs|cjs|sh|ps1)$/u;
@@ -28,9 +35,12 @@ const launchersThatCannotImport = [
   "scripts/install.ps1",
 ];
 
-const findUpstreamHomeNames = (source: string) => {
+const findUpstreamHomeNames = (source: string, file = "") => {
   const code = source.replace(/^[ \t]*(?:\/\/|\/\*|\*|#).*$/gmu, "");
-  return upstreamHomeNames.flatMap((pattern) =>
+  const patterns = keepsATreeLocalDir.some((pattern) => pattern.test(file))
+    ? upstreamHomeNames
+    : [...upstreamHomeNames, quotedHomeSegment];
+  return patterns.flatMap((pattern) =>
     Array.from(code.matchAll(pattern), (match) => ({
       line: code.slice(0, match.index).split("\n").length,
       text: match[0],
@@ -59,12 +69,16 @@ it.layer(NodeServices.layer)("fork home name", (it) => {
       "Defaults to ~/.t3/userdata.",
       'path.join(NodeOS.homedir(), ".t3")',
       'path.join(yield* HostProcess.HomeDirectory, ".t3", "userdata")',
+      'path.join(userHome, ".t3")',
+      "path.join(env.HOME, `.t3`)",
+      "`${input.homeDirectory}/.t3`",
+      "`${NodeOS.homedir()}/.t3/userdata`",
     ]) {
       assert.isNotEmpty(findUpstreamHomeNames(source), source);
     }
     for (const source of [
-      'path.join(worktreePath, ".t3")',
       "~/.t3todo/userdata",
+      'path.join(userHome, ".t3todo")',
       "https://app.t3.codes",
       "// ~/.t3 -> /work/.t3",
     ]) {
@@ -84,7 +98,9 @@ it.layer(NodeServices.layer)("fork home name", (it) => {
           .readFileString(path.join(repoRoot, file))
           .pipe(
             Effect.map((source) =>
-              findUpstreamHomeNames(source).map(({ line, text }) => `${file}:${line} ${text}`),
+              findUpstreamHomeNames(source, file).map(
+                ({ line, text }) => `${file}:${line} ${text}`,
+              ),
             ),
           ),
       );
