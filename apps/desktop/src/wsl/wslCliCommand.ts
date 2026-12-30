@@ -3,7 +3,7 @@ import { HOME_DIR_NAME, HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 import { MARKER } from "../app/DesktopCliShim.ts";
 import { EXPAND_T3_HOME_LINE, WSL_RUNTIME_CURRENT_LINK } from "./DesktopWslEnvironment.ts";
 
-export type WslCliCommandAction = "state" | "install" | "uninstall";
+export type WslCliCommandAction = "state" | "install" | "uninstall" | "refresh";
 
 export interface WslCliCommandReport {
   readonly distro: string | null;
@@ -94,6 +94,15 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     "    printf 'shadowedBy:%s\\n' \"$first\"",
     "  fi",
     "}",
+    "write_launcher() {",
+    '  staging="$1.$$.tmp"',
+    '  if ! { mkdir -p "${1%/*}" &&',
+    `    printf '%s' ${shellQuote(LAUNCHER)} >"$staging" &&`,
+    '    chmod 755 "$staging" && mv -f "$staging" "$1"; }; then',
+    '    rm -f "$staging"',
+    '    fail "Could not write $1."',
+    "  fi",
+    "}",
     "fail() {",
     "  report",
     "  printf 'error:%s\\n' \"$1\"",
@@ -119,13 +128,7 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
           "  done",
           "fi",
           '[ -n "$target" ] || fail "Another t3 command is already in ~/.local/bin and ~/bin."',
-          'staging="$target.$$.tmp"',
-          'if ! { mkdir -p "${target%/*}" &&',
-          `  printf '%s' ${shellQuote(LAUNCHER)} >"$staging" &&`,
-          '  chmod 755 "$staging" && mv -f "$staging" "$target"; }; then',
-          '  rm -f "$staging"',
-          '  fail "Could not write $target."',
-          "fi",
+          'write_launcher "$target"',
         ]
       : action === "uninstall"
         ? [
@@ -133,7 +136,13 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
             '  if is_ours "$candidate"; then rm -f "$candidate" || fail "Could not remove $candidate."; fi',
             "done",
           ]
-        : []),
+        : action === "refresh"
+          ? [
+              'for candidate in "$local_bin/t3" "$home_bin/t3"; do',
+              '  if is_ours "$candidate"; then write_launcher "$candidate"; fi',
+              "done",
+            ]
+          : []),
     "report",
     "",
   ].join("\n");

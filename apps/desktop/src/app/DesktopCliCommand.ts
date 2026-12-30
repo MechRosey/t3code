@@ -258,6 +258,7 @@ export class DesktopCliCommand extends Context.Service<
     readonly addToPath: Effect.Effect<DesktopCliCommandState, DesktopCliCommandError>;
     /** Installs the command on a fresh install's first launch; removing it in Settings sticks. */
     readonly installOnFirstLaunch: Effect.Effect<void>;
+    readonly refreshWslLauncher: Effect.Effect<void>;
   }
 >()("@t3tools/desktop/app/DesktopCliCommand") {}
 
@@ -765,7 +766,22 @@ export const make = Effect.gen(function* () {
     Effect.withSpan("desktop.cliCommand.installOnFirstLaunch"),
   );
 
-  return DesktopCliCommand.of({ state, install, uninstall, addToPath, installOnFirstLaunch });
+  const refreshWslLauncher: DesktopCliCommand["Service"]["refreshWslLauncher"] = Effect.gen(
+    function* () {
+      if (!environment.isPackaged) return;
+      const distro = yield* wslDistro;
+      if (Option.isSome(distro)) yield* runInWsl(distro.value, "refresh");
+    },
+  ).pipe(Effect.ignore, Effect.withSpan("desktop.cliCommand.refreshWslLauncher"));
+
+  return DesktopCliCommand.of({
+    state,
+    install,
+    uninstall,
+    addToPath,
+    installOnFirstLaunch,
+    refreshWslLauncher,
+  });
 });
 
 export const layer = Layer.effect(DesktopCliCommand, make);

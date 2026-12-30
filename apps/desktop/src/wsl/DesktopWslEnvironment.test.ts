@@ -225,6 +225,28 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     assert.equal(readField(result.stdout, "custom"), "custom-home");
   });
 
+  it("brings a t3 command written by an earlier build up to date", () => {
+    const result = runShell(
+      [
+        "set -eu",
+        "work=$(mktemp -d)",
+        'export HOME="$work/home"',
+        "unset T3TODO_HOME",
+        'mkdir -p "$HOME/.t3todo/wsl-runtime/current"',
+        "printf '#!/bin/sh\\necho fork-home\\n' > \"$HOME/.t3todo/wsl-runtime/current/t3\"",
+        'chmod +x "$HOME/.t3todo/wsl-runtime/current/t3"',
+        `( ${buildWslCliCommandScript("install")} ) >/dev/null`,
+        'sed -i "s/T3TODO_HOME/T3CODE_HOME/g; s/\\.t3todo/.t3/g" "$HOME/.local/bin/t3"',
+        `( ${buildWslCliCommandScript("refresh")} ) >/dev/null`,
+        'printf \'ran:%s\\n\' "$("$HOME/.local/bin/t3")"',
+        'rm -rf "$work"',
+      ].join("\n"),
+    );
+
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    assert.equal(readField(result.stdout, "ran"), "fork-home");
+  });
+
   it("reuses a warm cache without touching the archive", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
