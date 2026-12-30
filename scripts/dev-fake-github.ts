@@ -13,6 +13,7 @@ import * as Command from "effect/cli/Command";
 import { DIFF_FILES, pullRequestDetail, sourceFile } from "./metrics/core/fixture.ts";
 import { serveFakeGitHub } from "./metrics/core/forge.ts";
 import { run, ScenarioError } from "./scenarios/shell.ts";
+import { HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -55,7 +56,7 @@ export const serveFakeGitHubProject = Effect.fn("devFakeGitHub.serve")(function*
   yield* Console.log(
     [
       `Fake GitHub Enterprise host ${forge.host} is up. Project: ${project} (branch bench/feature, PR #1).`,
-      `In another shell: source ${shellQuote(envFile)} && vp run dev   (a fresh T3CODE_HOME is best),`,
+      `In another shell: source ${shellQuote(envFile)} && vp run dev   (a fresh ${HOME_ENV_VAR} is best),`,
       `then add the project. Ctrl-C here stops the host.`,
     ].join("\n"),
   );

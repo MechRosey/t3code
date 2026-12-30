@@ -3,7 +3,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeOS from "node:os";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeURL from "node:url";
 import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
@@ -22,6 +21,7 @@ import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import { rebuildMessageSearch } from "../src/orchestration-v2/messageSearchIndex.ts";
 import { runMigrations } from "../src/persistence/Migrations.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { HOME_DIR_NAME, SHARED_HOME_DIR_NAMES } from "@t3tools/shared/forkHome";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 export class MigrateDevDbNotInWorktreeError extends Schema.TaggedError<MigrateDevDbNotInWorktreeError>()(
@@ -38,7 +38,7 @@ export class MigrateDevDbSharedHomeError extends Schema.TaggedError<MigrateDevDb
   {},
 ) {
   override get message(): string {
-    return "Refusing to rebuild the shared ~/.t3 database. Use an isolated --base-dir.";
+    return "Refusing to rebuild a shared T3 home's database. Use an isolated --base-dir.";
   }
 }
 
@@ -405,16 +405,23 @@ export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(fun
       Effect.map((info) => Option.map(info.ino, (ino) => `${info.dev}:${ino}`)),
       Effect.orElseSucceed(() => Option.none<string>()),
     );
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".t3"));
-  const liveDatabase = path.join(sharedHome, "userdata", "statev2.sqlite");
-  const [target, live] = yield* Effect.all([resolve(databasePath), resolve(liveDatabase)]);
+  const userHome = yield* HostProcess.HomeDirectory;
+  const sharedHomes =
+    options.sharedHome === undefined
+      ? SHARED_HOME_DIR_NAMES.map((name) => path.join(userHome, name))
+      : [options.sharedHome];
+  const liveDatabases = sharedHomes.map((home) =>
+    path.join(path.resolve(home), "userdata", "statev2.sqlite"),
+  );
+  const target = yield* resolve(databasePath);
+  const live = yield* Effect.forEach(liveDatabases, resolve);
   const targetIdentity = yield* identity(target);
   const liveIdentities = yield* Effect.forEach(
-    [liveDatabase, `${liveDatabase}-wal`, `${liveDatabase}-shm`],
+    liveDatabases.flatMap((file) => [file, `${file}-wal`, `${file}-shm`]),
     identity,
   );
   if (
-    comparable(target) === comparable(live) ||
+    live.some((file) => comparable(target) === comparable(file)) ||
     (Option.isSome(targetIdentity) &&
       liveIdentities.some(
         (candidate) => Option.isSome(candidate) && candidate.value === targetIdentity.value,
@@ -632,9 +639,15 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".t3"));
+  const userHome = yield* HostProcess.HomeDirectory;
+  const sharedHomes = (
+    options.sharedHome === undefined
+      ? SHARED_HOME_DIR_NAMES.map((name) => path.join(userHome, name))
+      : [options.sharedHome]
+  ).map((home) => path.resolve(home));
+  const defaultSourceHome = options.sharedHome ?? path.join(userHome, HOME_DIR_NAME);
   const sourcePath = path.resolve(
-    input.source ?? path.join(sharedHome, "userdata", "statev2.sqlite"),
+    input.source ?? path.join(defaultSourceHome, "userdata", "statev2.sqlite"),
   );
 
   const baseDir =
@@ -652,11 +665,11 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   if (!(yield* fs.exists(sourcePath))) {
     return yield* new MigrateDevDbSourceMissingError({ sourcePath });
   }
-  const [canonicalBaseDir, canonicalSharedHome] = yield* Effect.all([
-    fs.realPath(baseDir).pipe(Effect.orElseSucceed(() => baseDir)),
-    fs.realPath(sharedHome).pipe(Effect.orElseSucceed(() => sharedHome)),
-  ]);
-  if (canonicalBaseDir === canonicalSharedHome) {
+  const canonical = (directory: string) =>
+    fs.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
+  const canonicalBaseDir = yield* canonical(baseDir);
+  const canonicalSharedHomes = yield* Effect.forEach(sharedHomes, canonical);
+  if (canonicalSharedHomes.includes(canonicalBaseDir)) {
     return yield* new MigrateDevDbSharedHomeError();
   }
   // The seed deletes or writes each of these paths; reject sources resolving to any of them.
@@ -795,7 +808,9 @@ export const migrateDevDbCommand = Command.make(
     ),
     source: Flag.String("source").pipe(
       Flag.optional,
-      Flag.withDescription("Source database. Defaults to ~/.t3/userdata/statev2.sqlite."),
+      Flag.withDescription(
+        `Source database. Defaults to ~/${HOME_DIR_NAME}/userdata/statev2.sqlite.`,
+      ),
     ),
     dropResumable: Flag.String("drop-resumable").pipe(
       Flag.optional,
@@ -833,7 +848,7 @@ export const migrateDevDbCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Rebuild the worktree dev database from a pruned snapshot of the real ~/.t3 data, then run migrations.",
+    `Rebuild the worktree dev database from a pruned snapshot of the real ~/${HOME_DIR_NAME} data, then run migrations.`,
   ),
 );
 
