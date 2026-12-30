@@ -60,6 +60,7 @@ import {
   systemdUnitDirectoryOf,
   type ServiceState,
 } from "./serviceProtocol.ts";
+import { HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 
 export {
   serviceUnitBaseDirOf as bootServiceBaseDirOf,
@@ -163,7 +164,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
     "[Service]",
     "Type=simple",
     "WorkingDirectory=%h",
-    `Environment=T3TODO_HOME=${quoteSystemdValue(plan.baseDir)}`,
+    `Environment=${HOME_ENV_VAR}=${quoteSystemdValue(plan.baseDir)}`,
     ...(plan.installBinDir === undefined
       ? []
       : [`Environment=T3CODE_INSTALL_BIN_DIR=${quoteSystemdValue(plan.installBinDir)}`]),
@@ -253,7 +254,7 @@ export function renderBootServicePlist(
     program: plan.program,
     environment: {
       PATH: options.environmentPath,
-      T3TODO_HOME: plan.baseDir,
+      [HOME_ENV_VAR]: plan.baseDir,
       T3CODE_INSTALL_BIN_DIR: plan.installBinDir,
       [SERVICE_UNIT_ENV]: BOOT_SERVICE_PLIST_FILE,
     },
@@ -1767,7 +1768,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                       // PowerShell has no inline variable assignment; the launcher takes a flag.
                       recoveryCommand: windows
                         ? `& ${launcher(installedVersion)} __service-launcher --base-dir ${quote(input.baseDir)}`
-                        : `T3TODO_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
+                        : `${HOME_ENV_VAR}=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
                     }
                   : {},
               );

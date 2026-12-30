@@ -1,4 +1,5 @@
 import * as Option from "effect/Option";
+import { HOME_DIR_NAME } from "@t3tools/shared/forkHome";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
 
@@ -16,7 +17,7 @@ export function resolveDesktopBaseDir(input: {
   readonly t3Home: Option.Option<string>;
 }): string {
   const configured = normalizeConfiguredBaseDir(input.t3Home);
-  if (Option.isNone(configured)) return input.joinPath(input.homeDirectory, ".t3todo");
+  if (Option.isNone(configured)) return input.joinPath(input.homeDirectory, HOME_DIR_NAME);
   const baseDir = configured.value;
   // Same rule as the server's resolveBaseDir, or the two would keep their state in different folders.
   if (baseDir === "~") return input.homeDirectory;

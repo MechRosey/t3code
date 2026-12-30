@@ -1,5 +1,6 @@
 import * as NodeOS from "node:os";
 
+import { HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 import { parsePersistedServerObservabilitySettings } from "@t3tools/shared/serverSettings";
 import { currentDesktopBootstrapToken } from "@t3tools/shared/desktopBootstrapToken";
 import {
@@ -715,7 +716,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
 
   const parentEnvWithoutT3Home: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(env)) {
-    if (key === "T3TODO_HOME") continue;
+    if (key === HOME_ENV_VAR) continue;
     parentEnvWithoutT3Home[key] = value;
   }
   const wslEnv = mergeWslEnv(parentEnvWithoutT3Home.WSLENV, forwardedEnvNames);
@@ -789,7 +790,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       "-u",
       "SHELL",
       `PATH=${launchPath}`,
-      ...(preflight.t3Home === null ? [] : [`T3TODO_HOME=${preflight.t3Home}`]),
+      ...(preflight.t3Home === null ? [] : [`${HOME_ENV_VAR}=${preflight.t3Home}`]),
       ...command,
       "--bootstrap-fd",
       "0",

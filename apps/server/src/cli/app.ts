@@ -30,6 +30,7 @@ import * as Command from "effect/cli/Command";
 
 import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
 import { baseDirFlag } from "./config.ts";
+import { HOME_ENV_VAR } from "@t3tools/shared/forkHome";
 
 const CLI_RESPONSE_TIMEOUT_MS = 17_000;
 const SOCKET_RETRY_MS = 200;
@@ -219,7 +220,7 @@ async function sendDesktopAppActivationRequest(
 }
 
 const appEnvironment = Config.all({
-  t3Home: Config.String("T3TODO_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  t3Home: Config.String(HOME_ENV_VAR).pipe(Config.option, Config.map(Option.getOrUndefined)),
   sshConnection: Config.String("SSH_CONNECTION").pipe(Config.option),
   sshTty: Config.String("SSH_TTY").pipe(Config.option),
 });
