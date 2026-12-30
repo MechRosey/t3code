@@ -3,9 +3,9 @@ import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
-import { useRightPanelSheetLayout } from "./useRightPanelSheetLayout";
 
-vi.mock("~/env", () => ({ isElectron: true }));
+Object.defineProperty(window, "desktopBridge", { configurable: true, value: {} });
+const { useRightPanelSheetLayout } = await import("./useRightPanelSheetLayout");
 
 const INLINE_WIDTH = 1280;
 const SHEET_WIDTH = 900;

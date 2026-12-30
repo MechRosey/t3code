@@ -1,4 +1,4 @@
-import { TodoBoardError } from "@t3tools/contracts";
+import { TodoBoardError } from "@t3tools/contracts/todoBoard";
 import { assert, describe, it } from "vite-plus/test";
 
 import {

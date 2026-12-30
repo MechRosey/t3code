@@ -1,4 +1,4 @@
-import type { TodoBoardOpenChildrenMode, TodoBoardIssue } from "@t3tools/contracts";
+import type { TodoBoardOpenChildrenMode, TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 
 type BoardIssueRef = Pick<TodoBoardIssue, "id" | "title" | "status" | "parentId">;
 

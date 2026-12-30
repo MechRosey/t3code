@@ -2,14 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
+} from "@t3tools/contracts/providerPolicy";
+import {
   type CommandId,
   type EnvironmentId,
   type MessageId,
-  type ServerProvider,
   type ThreadId,
-  type TodoBoardOpenChildrenMode,
-  type TodoBoardIssue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type TodoBoardOpenChildrenMode, type TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {

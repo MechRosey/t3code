@@ -1,11 +1,9 @@
-import {
-  OrchestratorMcpFailure,
-  ProjectId,
-  TodoBoardSequenceInput,
-  TodoBoardSequenceResult,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TodoBoardSequenceInput, TodoBoardSequenceResult } from "@t3tools/contracts/todoBoard";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";

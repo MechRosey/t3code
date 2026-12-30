@@ -1,11 +1,11 @@
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  WS_METHODS,
   type TodoBoardMutateInput,
   type TodoBoardOutline,
   type TodoBoardSequenceInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todoBoard";
 import * as Stream from "effect/Stream";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

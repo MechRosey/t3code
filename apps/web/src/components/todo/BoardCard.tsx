@@ -2,7 +2,7 @@ import { DragOverlay, useDndContext, useDraggable, useSensor, useSensors } from 
 import { select, useGT } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import type { TodoBoardIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 import {
   capToSlots,
   cardHueStyle,

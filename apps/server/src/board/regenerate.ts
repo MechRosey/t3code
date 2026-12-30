@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import { TodoBoardError } from "@t3tools/contracts";
+import { TodoBoardError } from "@t3tools/contracts/todoBoard";
 
 import * as ProcessRunner from "../processRunner.ts";
 

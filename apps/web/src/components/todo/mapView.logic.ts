@@ -1,4 +1,4 @@
-import type { TodoBoardIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 import { mSource, msg, type Msg } from "gt-react";
 
 import {

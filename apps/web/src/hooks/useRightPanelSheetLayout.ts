@@ -9,7 +9,7 @@ import { shouldUseRightPanelSheetLayout } from "../rightPanelLayout";
 // Kept per window, so a thread pop-out follows its own size.
 const sheetLayoutBeforeFullscreen = new WeakMap<Window, boolean>();
 
-function readSheetLayout(view: Window) {
+export function readRightPanelSheetLayout(view: Window) {
   if (view.document.fullscreenElement) return sheetLayoutBeforeFullscreen.get(view) ?? false;
   const sheetLayout = shouldUseRightPanelSheetLayout(
     { viewportWidth: view.innerWidth, devicePixelRatio: view.devicePixelRatio },
@@ -51,7 +51,7 @@ export function useRightPanelSheetLayout(): boolean {
   const view = useOwnerWindow();
   return useSyncExternalStore(
     (callback) => subscribeToWindow(view, callback),
-    () => readSheetLayout(view),
+    () => readRightPanelSheetLayout(view),
     getServerSnapshot,
   );
 }

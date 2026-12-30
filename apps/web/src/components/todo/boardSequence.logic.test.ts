@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 import { assert, describe, it } from "vite-plus/test";
 
 import {
@@ -31,7 +31,11 @@ import {
   type SequenceStrip,
 } from "./boardSequence.logic";
 
-function issue(id: string, status: string, overrides: Partial<TodoIssue> = {}): TodoIssue {
+function issue(
+  id: string,
+  status: string,
+  overrides: Partial<TodoBoardIssue> = {},
+): TodoBoardIssue {
   return {
     id,
     title: `Title of ${id}`,
@@ -46,13 +50,12 @@ function issue(id: string, status: string, overrides: Partial<TodoIssue> = {}): 
     markerPath: `.todo/${id}/${id}.md`,
     archived: false,
     sections: {
-      brief: { content: false, text: "" },
+      brief: { content: false },
       reading: { content: false, marker: false },
       doing: { content: false, marker: false },
       log: { content: false },
       openQuestions: { content: false, hasOpen: false, hasHumanOpen: false },
     },
-    body: "",
     links: { blocks: [], relates: [] },
     ...overrides,
   };
@@ -72,7 +75,7 @@ const BACKLOG_UNPLANNED = "k0001-backlog-unplanned";
 const UNKNOWN = "x0001-unknown";
 const UI_TAG = "ui";
 
-const ISSUES: ReadonlyArray<TodoIssue> = [
+const ISSUES: ReadonlyArray<TodoBoardIssue> = [
   issue(DOING_OLD, "doing", { updated: "2026-09-01T00:00:00.000Z" }),
   issue(DOING_NEW, "doing", { updated: "2026-09-03T00:00:00.000Z", tags: [UI_TAG] }),
   issue(READ_PLANNED, "read", { tags: [UI_TAG] }),
@@ -89,7 +92,7 @@ const ISSUES: ReadonlyArray<TodoIssue> = [
 const ISSUES_BY_ID = new Map(ISSUES.map((entry) => [entry.id, entry] as const));
 
 const matchesEverything = () => true;
-const matchesUiTag = (candidate: TodoIssue) => candidate.tags.includes(UI_TAG);
+const matchesUiTag = (candidate: TodoBoardIssue) => candidate.tags.includes(UI_TAG);
 
 const slotIds = (strip: SequenceStrip) =>
   strip.next.map((slot) => slot.chips.map((chip) => chip.id));

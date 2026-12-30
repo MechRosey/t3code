@@ -1,4 +1,5 @@
-import type { EnvironmentId, TodoArchiveGroup, TodoIssue } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { TodoArchiveGroup, TodoIssue } from "@t3tools/contracts/todoBoard";
 import {
   boardStatusColourClass,
   boardStatusLabel,

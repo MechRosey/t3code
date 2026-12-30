@@ -1,9 +1,9 @@
 import {
   TodoBoardError,
-  type EnvironmentId,
   type TodoBoardRegenerateTarget,
   type TodoBoardIssue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todoBoard";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { part, plural, T, useGT } from "gt-react";

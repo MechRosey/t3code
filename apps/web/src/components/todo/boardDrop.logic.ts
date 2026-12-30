@@ -1,4 +1,4 @@
-import { TodoBoardError } from "@t3tools/contracts";
+import { TodoBoardError } from "@t3tools/contracts/todoBoard";
 import * as Schema from "effect/Schema";
 
 export type BoardDropActionMode = "read" | "doing";

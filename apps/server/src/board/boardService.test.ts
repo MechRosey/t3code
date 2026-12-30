@@ -17,7 +17,7 @@ import {
   type TodoBoardOutline,
   TodoBoardReadResult,
   type TodoBoardSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/todoBoard";
 import { serializeIssue, type BoardIssue } from "./frontmatter.ts";
 import { ensureUnchanged } from "./issues.ts";
 import { installBoard, readFixture } from "./fixtures.ts";

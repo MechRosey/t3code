@@ -1,26 +1,13 @@
 import type { ComponentProps } from "react";
-import { DndContext, type UseDraggableArguments } from "@dnd-kit/core";
+import { DndContext } from "@dnd-kit/core";
 import type { BoardCardViewModel } from "@t3tools/client-runtime/state/todo-board-view";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { BoardDraggableCard, useBoardDragSensors } from "./BoardCard";
 import type { BoardDispatchProgress } from "./boardDrop.logic";
 
-const CARD_DRAG_ID_PREFIX = "card:";
-
-const renderedIssueIds = vi.hoisted((): Array<string> => []);
-
-vi.mock("@dnd-kit/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@dnd-kit/core")>();
-  return {
-    ...actual,
-    useDraggable: (args: UseDraggableArguments) => {
-      renderedIssueIds.push(String(args.id).slice(CARD_DRAG_ID_PREFIX.length));
-      return actual.useDraggable(args);
-    },
-  };
-});
+const renderedIssueIds = new Set<string>();
 
 function cardModel(id: string): BoardCardViewModel {
   return {
@@ -38,13 +25,12 @@ function cardModel(id: string): BoardCardViewModel {
       markerPath: `.todo/issues/${id}.md`,
       archived: false,
       sections: {
-        brief: { content: false, text: "" },
+        brief: { content: false },
         reading: { content: false, marker: false },
         doing: { content: false, marker: false },
         log: { content: false },
         openQuestions: { content: false, hasOpen: false, hasHumanOpen: false },
       },
-      body: "",
       links: { blocks: [], relates: [] },
     },
     isRoot: true,
@@ -62,11 +48,19 @@ function cardModel(id: string): BoardCardViewModel {
   };
 }
 
-const CARDS: ReadonlyArray<BoardCardViewModel> = [
-  cardModel("aaa11-first"),
-  cardModel("bbb22-second"),
-  cardModel("ccc33-third"),
-];
+function watchedCard(id: string) {
+  const card = cardModel(id);
+  const { issue } = card;
+  const watched: BoardCardViewModel = Object.defineProperty(card, "issue", {
+    get: () => {
+      renderedIssueIds.add(id);
+      return issue;
+    },
+  });
+  return { id, card: watched };
+}
+
+const CARDS = ["aaa11-first", "bbb22-second", "ccc33-third"].map(watchedCard);
 
 const NO_PROGRESS: Readonly<Record<string, BoardDispatchProgress>> = {};
 
@@ -77,7 +71,7 @@ function BoardStyleColumn({
   selectedIssueId,
   progressByIssueId,
 }: {
-  readonly cards: ReadonlyArray<BoardCardViewModel>;
+  readonly cards: typeof CARDS;
   readonly selectedIssueId: string | null;
   readonly progressByIssueId: Readonly<Record<string, BoardDispatchProgress>>;
   readonly unrelatedRenderToken: number;
@@ -85,12 +79,12 @@ function BoardStyleColumn({
   const sensors = useBoardDragSensors();
   return (
     <DndContext sensors={sensors} onDragEnd={() => {}}>
-      {cards.map((card) => (
+      {cards.map(({ id, card }) => (
         <BoardDraggableCard
-          key={card.issue.id}
+          key={id}
           card={card}
-          progress={progressByIssueId[card.issue.id] ?? null}
-          selected={card.issue.id === selectedIssueId}
+          progress={progressByIssueId[id] ?? null}
+          selected={id === selectedIssueId}
           onOpen={openIssue}
         />
       ))}
@@ -99,7 +93,9 @@ function BoardStyleColumn({
 }
 
 function takeRenderedIssueIds(): Array<string> {
-  return renderedIssueIds.splice(0);
+  const taken = [...renderedIssueIds];
+  renderedIssueIds.clear();
+  return taken;
 }
 
 function column(props: Omit<ComponentProps<typeof BoardStyleColumn>, "cards">) {
@@ -108,7 +104,7 @@ function column(props: Omit<ComponentProps<typeof BoardStyleColumn>, "cards">) {
 
 describe("board card re-render cost", () => {
   it("BoardDraggableCard_ParentRerenders_RerendersOnlyCardsWhoseOwnPropsChanged", async () => {
-    const [first, second, third] = CARDS.map((card) => card.issue.id);
+    const [first, second, third] = CARDS.map(({ id }) => id);
     takeRenderedIssueIds();
     await using screen = await render(
       column({ selectedIssueId: null, progressByIssueId: NO_PROGRESS, unrelatedRenderToken: 0 }),

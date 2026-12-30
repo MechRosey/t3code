@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { DEFAULT_REM_PIXELS, resolveAutoPreviewPanelWidth } from "./previewPanelAutoWidth";
 import { type ResizableWidthHandlers, useResizableWidth } from "./useResizableWidth";
+import { THREAD_MAIN_CONTENT_MIN_WIDTH } from "../components/threadSidebarWidth";
 import { observeResize } from "../lib/observeResize";
 
 export interface PreviewPanelInlineSize {
@@ -40,29 +41,38 @@ export function usePreviewPanelInlineSize(
 ): PreviewPanelInlineSize {
   const enabled = options.enabled ?? true;
   const container = options.container;
-  const defaultWidth = options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH;
   const autoChatWidth = options.autoWidth?.chatWidth;
   const autoGitCardShown = options.autoWidth?.gitCardShown ?? false;
   const [bounds, setBounds] = useState<PreviewPanelBounds>(() => ({
     maxWidth: getPreviewPanelMaxWidth(typeof window === "undefined" ? 1280 : window.innerWidth),
     autoWidth: undefined,
   }));
-  const { width, handlers } = useResizableWidth({
+  const [comfortableWidth, setComfortableWidth] = useState(Infinity);
+  // A default that follows the window may shrink with it, but not grow.
+  const nextDefaultWidth = options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH;
+  const [defaultWidth, setDefaultWidth] = useState(nextDefaultWidth);
+  if (nextDefaultWidth < defaultWidth) setDefaultWidth(nextDefaultWidth);
+  const startingWidth = bounds.autoWidth ?? defaultWidth;
+  const { width, keepWidth, handlers } = useResizableWidth({
     storageKey: options.widthStorageKey ?? PREVIEW_PANEL_WIDTH_STORAGE_KEY,
-    defaultWidth: bounds.autoWidth ?? defaultWidth,
+    defaultWidth: startingWidth,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth: bounds.maxWidth,
+    // A narrow row still fits the default beside a smaller column.
+    softMaxWidth: Math.max(startingWidth, comfortableWidth),
     edge: "left",
   });
   const observeRow = (host: HTMLElement) => {
     const row = container ?? (enabled ? host.parentElement : null) ?? null;
     // The panel's own window: a thread pop-out has its own width.
     const view = host.ownerDocument.defaultView ?? window;
-    // Only the derived cap is stored: the row resizes every frame of a sidebar
-    // drag, but an unchanged cap skips re-rendering the owner.
+    // Only the derived caps are stored: the row resizes every frame of a sidebar
+    // drag, but unchanged caps skip re-rendering the owner.
     let rowWidth: number | undefined;
+    let viewportWidth = Infinity;
     const updateMaxWidth = () => {
-      const maxWidth = getPreviewPanelMaxWidth(view.innerWidth, rowWidth);
+      viewportWidth = view.innerWidth;
+      const maxWidth = getPreviewPanelMaxWidth(viewportWidth, rowWidth);
       const autoWidth =
         autoChatWidth === undefined || rowWidth === undefined
           ? undefined
@@ -80,9 +90,14 @@ export function usePreviewPanelInlineSize(
           ? current
           : { maxWidth, autoWidth },
       );
+      if (rowWidth === undefined) return;
+      // Past the hard cap it changes nothing.
+      setComfortableWidth(Math.min(maxWidth, Math.floor(rowWidth) - THREAD_MAIN_CONTENT_MIN_WIDTH));
     };
     let frame = 0;
     const onResize = () => {
+      // Runs before the wider row is measured, while the old width is still rendered.
+      if (view.innerWidth > viewportWidth) keepWidth();
       if (frame !== 0) return;
       frame = view.requestAnimationFrame(() => {
         frame = 0;

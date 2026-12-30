@@ -1,4 +1,4 @@
-import type { TodoIssue } from "@t3tools/contracts";
+import type { TodoIssue } from "@t3tools/contracts/todoBoard";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";

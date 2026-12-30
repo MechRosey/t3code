@@ -27,8 +27,8 @@ import {
   type TodoIssue,
   type TodoIssueBody,
   TodoBoardError,
-} from "@t3tools/contracts";
-import type { TodoArchiveGroup, TodoArchiveReadResult } from "@t3tools/contracts";
+} from "@t3tools/contracts/todoBoard";
+import type { TodoArchiveGroup, TodoArchiveReadResult } from "@t3tools/contracts/todoBoard";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { epicRootIssues } from "@t3tools/shared/todoEpics";
 import { sequenceEntryIds } from "@t3tools/shared/todoSequence";

@@ -1,4 +1,4 @@
-import type { TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts";
+import type { TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts/todoBoard";
 
 import { isClosedStatus } from "../../../board/sequence.ts";
 

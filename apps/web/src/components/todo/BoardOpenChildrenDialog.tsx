@@ -1,4 +1,4 @@
-import type { TodoBoardOpenChildrenMode } from "@t3tools/contracts";
+import type { TodoBoardOpenChildrenMode } from "@t3tools/contracts/todoBoard";
 import { part, plural, T, useGT, Var } from "gt-react";
 
 import { Button } from "../ui/button";

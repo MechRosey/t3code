@@ -1,4 +1,4 @@
-import { TodoBoardError } from "@t3tools/contracts";
+import { TodoBoardError } from "@t3tools/contracts/todoBoard";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 

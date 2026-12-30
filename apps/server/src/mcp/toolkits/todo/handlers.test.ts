@@ -1,14 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2LinkOrigin,
-  ProjectId,
-  ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-  type Project as ProjectRecord,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type Project as ProjectRecord } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -16,6 +12,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import * as TodoBoard from "../../../board/TodoBoard.ts";
 import { installBoard } from "../../../board/fixtures.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -57,24 +54,39 @@ const harness = (input: {
           capabilities: input.capabilities ?? new Set(["orchestration" as const]),
           issuedAt: 0,
         }),
-        Layer.mock(ThreadManagement.ThreadManagementService)({
-          getThreadShell: (id) =>
-            Effect.succeed({
-              ...liveThreadShell(
-                id,
-                input.runtimeMode === undefined ? {} : { runtimeMode: input.runtimeMode },
-              ),
-              ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
+        Layer.effect(
+          ThreadManagement.ThreadManagementService,
+          Effect.map(ThreadManagement.ThreadManagementService, (real) =>
+            ThreadManagement.ThreadManagementService.of({
+              ...real,
+              getThreadShell: (id) =>
+                Effect.succeed({
+                  ...liveThreadShell(
+                    id,
+                    input.runtimeMode === undefined ? {} : { runtimeMode: input.runtimeMode },
+                  ),
+                  ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
+                }),
             }),
-        }),
-        Layer.mock(Project.ProjectService)({
-          getById: (id) =>
-            Effect.succeedSome({
-              id,
-              workspaceRoot: input.workspaceRoot,
-            } as unknown as ProjectRecord),
-        }),
-      ).pipe(Layer.provideMerge(NodeServices.layer)),
+          ),
+        ),
+        Layer.effect(
+          Project.ProjectService,
+          Effect.map(Project.ProjectService, (real) =>
+            Project.ProjectService.of({
+              ...real,
+              getById: (id) =>
+                Effect.succeedSome({
+                  id,
+                  workspaceRoot: input.workspaceRoot,
+                } as unknown as ProjectRecord),
+            }),
+          ),
+        ),
+      ).pipe(
+        Layer.provide(McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-todo" })),
+        Layer.provideMerge(NodeServices.layer),
+      ),
     ),
   );
 

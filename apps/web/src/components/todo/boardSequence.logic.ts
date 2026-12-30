@@ -1,4 +1,4 @@
-import type { TodoBoardIssue } from "@t3tools/contracts";
+import type { TodoBoardIssue } from "@t3tools/contracts/todoBoard";
 import { joinSequenceEntry, sequenceEntryIds } from "@t3tools/shared/todoSequence";
 
 import { shortBoardId } from "./boardCopy.logic";

@@ -1,4 +1,8 @@
-import type { TodoArchiveGroup, TodoBoardIssue, TodoBoardOutline } from "@t3tools/contracts";
+import type {
+  TodoArchiveGroup,
+  TodoBoardIssue,
+  TodoBoardOutline,
+} from "@t3tools/contracts/todoBoard";
 import { EPIC_MARKER_TAG, epicRootIssues } from "@t3tools/shared/todoEpics";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-i18n";

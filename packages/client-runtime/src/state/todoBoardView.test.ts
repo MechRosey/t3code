@@ -1,4 +1,4 @@
-import type { TodoArchiveGroup, TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts";
+import type { TodoArchiveGroup, TodoBoardSnapshot, TodoIssue } from "@t3tools/contracts/todoBoard";
 import { assert, describe, it } from "vite-plus/test";
 
 import {

@@ -3,8 +3,6 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 import { useRightPanelSheetLayout } from "./useRightPanelSheetLayout";
 
-vi.mock("~/env", () => ({ isElectron: false }));
-
 const INLINE_WIDTH = 1280;
 const SHEET_WIDTH = 900;
 const HIGH_DENSITY_RATIO = 2;
