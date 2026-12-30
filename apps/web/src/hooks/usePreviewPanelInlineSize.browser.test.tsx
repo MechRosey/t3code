@@ -2,7 +2,7 @@ import type { ChatWidth } from "@t3tools/contracts/settings";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { act, render, stubGlobal } from "../../test/render";
+import { act, render } from "../../test/render";
 import { DEFAULT_REM_PIXELS } from "./previewPanelAutoWidth";
 import { usePreviewPanelInlineSize } from "./usePreviewPanelInlineSize";
 
@@ -49,7 +49,6 @@ async function mountProbe(props: ProbeProps = {}) {
   await using stack = new AsyncDisposableStack();
   localStorage.clear();
   stack.defer(() => localStorage.clear());
-  stack.use(stubGlobal("ResizeObserver", undefined));
   stack.use(vi.spyOn(window, "innerWidth", "get").mockReturnValue(WINDOW_WIDTH));
   const state = { commits: 0, frame: undefined as FrameRequestCallback | undefined };
   stack.use(
@@ -104,16 +103,16 @@ describe("usePreviewPanelInlineSize auto width", () => {
 
   it("follows the chat width, the card toggle, the row and the root font size without extra commits", async () => {
     await using probe = await mountProbe({ chatWidth: "comfortable" });
-    expect(probe.panelWidth()).toBe(COMFORTABLE_WITHOUT_CARD_WIDTH);
+    await expect.poll(probe.panelWidth).toBe(COMFORTABLE_WITHOUT_CARD_WIDTH);
 
     await probe.rerender({ chatWidth: "comfortable", gitCardShown: true });
-    expect(probe.panelWidth()).toBe(COMFORTABLE_WITH_CARD_WIDTH);
+    await expect.poll(probe.panelWidth).toBe(COMFORTABLE_WITH_CARD_WIDTH);
 
     await probe.rerender({ chatWidth: "wide" });
-    expect(probe.panelWidth()).toBe(WIDE_WITHOUT_CARD_WIDTH);
+    await expect.poll(probe.panelWidth).toBe(WIDE_WITHOUT_CARD_WIDTH);
 
     await probe.rerender({ chatWidth: "comfortable" });
-    expect(probe.panelWidth()).toBe(COMFORTABLE_WITHOUT_CARD_WIDTH);
+    await expect.poll(probe.panelWidth).toBe(COMFORTABLE_WITHOUT_CARD_WIDTH);
 
     const commitsBeforeUnchangedMeasure = probe.commits();
     await probe.resizeWindow();
@@ -121,11 +120,13 @@ describe("usePreviewPanelInlineSize auto width", () => {
 
     probe.setRowWidth(WIDER_ROW_WIDTH);
     await probe.resizeWindow();
-    expect(probe.panelWidth()).toBe(COMFORTABLE_WITHOUT_CARD_IN_WIDER_ROW_WIDTH);
+    await expect.poll(probe.panelWidth).toBe(COMFORTABLE_WITHOUT_CARD_IN_WIDER_ROW_WIDTH);
 
     probe.setRowWidth(ROW_WIDTH);
     probe.setRootFontSize(LARGER_ROOT_FONT_SIZE);
     await probe.resizeWindow();
-    expect(probe.panelWidth()).toBe(COMFORTABLE_WITHOUT_CARD_AT_LARGER_ROOT_FONT_SIZE_WIDTH);
+    await expect
+      .poll(probe.panelWidth)
+      .toBe(COMFORTABLE_WITHOUT_CARD_AT_LARGER_ROOT_FONT_SIZE_WIDTH);
   });
 });

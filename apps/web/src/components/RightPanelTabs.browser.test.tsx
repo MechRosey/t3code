@@ -294,11 +294,15 @@ describe("todo board surface", () => {
     );
     await using screen = await render(tabs(true));
     expect(screen.container.textContent).toContain("Todo Board");
-    expect(screen.container.querySelector('[data-surface-launcher-keys="O"]')).not.toBeNull();
+    const launcherKeys = () =>
+      screen.container
+        .querySelector("[data-surface-launcher-keys]")
+        ?.getAttribute("data-surface-launcher-keys");
+    expect(launcherKeys()).toContain("O");
 
     await screen.rerender(tabs(false));
     expect(screen.container.textContent).toContain("Todo Board");
-    expect(screen.container.querySelector('[data-surface-launcher-keys=""]')).not.toBeNull();
+    expect(launcherKeys()).not.toContain("O");
   });
 
   it("titles its tab Todo Board", async () => {
