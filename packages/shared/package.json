@@ -142,6 +142,7 @@
     "./databaseMigrationLog": "./src/databaseMigrationLog.ts",
     "./httpReadiness": "./src/httpReadiness.ts",
     "./devHome": "./src/devHome.ts",
+    "./forkHome": "./src/forkHome.ts",
     "./devProxy": "./src/devProxy.ts",
     "./usageMerge": "./src/usageMerge.ts",
     "./wrappedEveryone": "./src/wrappedEveryone.ts",
