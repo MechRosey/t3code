@@ -32,6 +32,7 @@ import {
   WslServiceRegistry,
   type WslServiceRegistryReader,
 } from "./DesktopWslEnvironment.ts";
+import { buildWslCliCommandScript } from "./wslCliCommand.ts";
 
 // The install script only fails the way this file cares about when a real shell
 // runs it, so find one that has the tools it needs: bash directly on Linux, and
@@ -137,9 +138,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       archivePath,
       archiveSha,
       runtimeId,
-      runtimeParent: `${work}/home/.t3/wsl-runtime`,
-      runtimeRoot: `${work}/home/.t3/wsl-runtime/${runtimeId}`,
-      serverEntry: `${work}/home/.t3/wsl-runtime/${runtimeId}/t3`,
+      runtimeParent: `${work}/home/.t3todo/wsl-runtime`,
+      runtimeRoot: `${work}/home/.t3todo/wsl-runtime/${runtimeId}`,
+      serverEntry: `${work}/home/.t3todo/wsl-runtime/${runtimeId}/t3`,
       installScript,
       install: (archive?: string, sha?: string, t3Home?: string | null) =>
         runShell(installScript(archive, sha, t3Home)),
@@ -189,10 +190,10 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
   });
 
   // regression: #67749
-  it("expands a home-relative T3CODE_HOME from the login shell", () => {
+  it("expands a home-relative T3TODO_HOME from the login shell", () => {
     const result = runShell(
       [
-        "export HOME=/home/alice T3CODE_HOME='~/t3-data'",
+        "export HOME=/home/alice T3TODO_HOME='~/t3-data'",
         // The host's own login profile may set HOME again.
         'bash() { (eval "$2"); }',
         buildWslRuntimeProbeScript(),
@@ -200,6 +201,28 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     );
     expect(result.status, result.stderr).toBe(0);
     expect(readField(result.stdout, "t3Home")).toBe("/home/alice/t3-data");
+  });
+
+  it("runs the t3 command from the fork's home, or a custom one", () => {
+    const result = runShell(
+      [
+        "set -eu",
+        "work=$(mktemp -d)",
+        'export HOME="$work/home"',
+        "unset T3TODO_HOME",
+        'fake() { mkdir -p "$1/wsl-runtime/current"; printf \'#!/bin/sh\\necho %s\\n\' "$2" > "$1/wsl-runtime/current/t3"; chmod +x "$1/wsl-runtime/current/t3"; }',
+        'fake "$HOME/.t3todo" default-home',
+        'fake "$HOME/custom" custom-home',
+        `( ${buildWslCliCommandScript("install")} ) >/dev/null`,
+        'printf \'default:%s\\n\' "$("$HOME/.local/bin/t3")"',
+        "printf 'custom:%s\\n' \"$(T3TODO_HOME='~/custom' \"$HOME/.local/bin/t3\")\"",
+        'rm -rf "$work"',
+      ].join("\n"),
+    );
+
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    assert.equal(readField(result.stdout, "default"), "default-home");
+    assert.equal(readField(result.stdout, "custom"), "custom-home");
   });
 
   it("reuses a warm cache without touching the archive", () => {
@@ -249,7 +272,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "set -eu",
         "work=$(mktemp -d)",
         'home="$work/home"',
-        'runtime_parent="$home/.t3/wsl-runtime"',
+        'runtime_parent="$home/.t3todo/wsl-runtime"',
         'mkdir -p "$runtime_parent"',
         'make_ready() { mkdir -p "$runtime_parent/$1"; printf ready > "$runtime_parent/$1/.t3code-wsl-runtime-ready"; }',
         "make_ready sha256-current",
@@ -489,7 +512,7 @@ describe("recheckAvailability", () => {
       Layer.provide(
         Layer.mergeAll(
           NodeServices.layer,
-          DesktopConfig.layerTest({ T3CODE_HOME: "/home/test/.t3" }),
+          DesktopConfig.layerTest({ T3TODO_HOME: "/home/test/.t3todo" }),
         ),
       ),
     );
